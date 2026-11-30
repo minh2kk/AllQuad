@@ -25,8 +25,12 @@
 #include "aqradio_proto.h"
 
 // ======================= SETTINGS =======================
+#ifndef RF
 #define RF 0                 // 0: SX1278 LoRa 433 MHz (FC rx_radio 1), 1: nRF24L01+ 2.4 GHz (FC rx_radio 2)
+#endif
+#ifndef LINK_ID
 #define LINK_ID 0            // must match the FC parameter radio_id (0-255)
+#endif
 #define LORA_POWER_DBM 10    // 2-17. 10 dBm = 10 mW: the usual legal limit at 433 MHz (check your country)
 #define STICK_DEADBAND 20    // us around the centre of roll / pitch / yaw
 #define ARM_ON_LEVEL HIGH    // bt1 level that means ARM (the old sketch: HIGH with the pull-up)
@@ -512,6 +516,7 @@ static void serviceInput() {
 }
 
 // ======================= display =======================
+#define OLED_MARGIN_MS (RF ? 2 : 4)  // nRF24: the packet write itself takes ~3 ms of the 10 ms period
 static bool oledReady = false, oledPending = false;
 static uint8_t oledPage = 0, oledColumn = 0;
 #include "oled_service.h"
@@ -691,11 +696,18 @@ void loop() {
   serviceDisplay();  // the OLED goes out 32 bytes at a time between radio packets
   static uint32_t lastDrawMs = 0;
   uint32_t now = millis();
-  if (!oledReady || oledPending || (int32_t)(nextSendMs - now) < 6) return;
-  if (now - lastDrawMs < 100 || (!needDraw && screen != MAIN && now - lastDrawMs < 500)) return;
   if (now - noteMs > 2500 && noteMs) { noteMs = 0; needDraw = true; }
-  lastDrawMs = now;
-  needDraw = false;
-  draw();
-  queueDisplay();
+  // drawing into the buffer takes 1-2 ms: only with 5 ms to spare before the next packet
+  bool drawDue = oledReady && !oledPending && (int32_t)(nextSendMs - now) >= 5 && now - lastDrawMs >= 100 &&
+                 (needDraw || screen == MAIN || now - lastDrawMs >= 500);
+  if (drawDue) {
+    lastDrawMs = now;
+    needDraw = false;
+    draw();
+    queueDisplay();
+  }
+  // nothing due for a while: give the CPU back instead of spinning (packets keep their timing: the
+  // slots are 10 / 30 / 100 ms, a 1 ms sleep only shifts the next check)
+  now = millis();
+  if ((int32_t)(nextSendMs - now) > 3 && !oledPending && screen != CAL_RUN && !(slotReply && !slotGotReply)) delay(1);
 }

@@ -1101,8 +1101,11 @@ function flCheck() {
   } else {
     const dv = new DataView(d.buffer, d.byteOffset, Math.min(8, d.length));
     const sp = d.length >= 8 ? dv.getUint32(0, true) : 0, rv = d.length >= 8 ? dv.getUint32(4, true) : 0;
-    ok = ((sp & 0xFFF00000) === 0x20000000 || (sp & 0xFFF00000) === 0x24000000) && (rv & 0xFFF00000) === 0x08000000 && (rv & 1) === 1 && d.length <= 0x60000;
-    info += ok ? "Firmware STM32 (bắt đầu ở 0x08000000)." : d.length > 0x60000 ? "File quá lớn (sẽ đè lên vùng lưu cấu hình)." : "Không phải firmware STM32 (.bin bắt đầu ở 0x08000000).";
+    // room before the settings sectors: H743 (stack in AXI RAM 0x24...) 1 MB of bank 1, F4 / F7 384 kB
+    // (F405 has 768 kB: dfuWrite checks again with the chip's real sector map)
+    const lim = (sp & 0xFFF00000) === 0x24000000 ? 0x100000 : 0x60000;
+    ok = ((sp & 0xFFF00000) === 0x20000000 || (sp & 0xFFF00000) === 0x24000000) && (rv & 0xFFF00000) === 0x08000000 && (rv & 1) === 1 && d.length <= lim;
+    info += ok ? "Firmware STM32 (bắt đầu ở 0x08000000)." : d.length > lim ? "File quá lớn (sẽ đè lên vùng lưu cấu hình)." : "Không phải firmware STM32 (.bin bắt đầu ở 0x08000000).";
   }
   $("flInfo").textContent = info;
   $("flGo").disabled = !ok;
@@ -1501,6 +1504,11 @@ async function dfuWrite(dev, img, base) {
       const size = +p[2] * (p[3].toUpperCase() === "M" ? 1048576 : p[3].toUpperCase() === "K" ? 1024 : 1);
       for (let i = 0; i < +p[1]; i++) { sectors.push([a, size]); a += size; }
     }
+    // the settings live after the firmware: 2 MB parts (H743) keep them in bank 2 -> 1 MB for the firmware,
+    // 1 MB (F405) sectors 10-11 -> 768 kB, 512 kB (F411 / F722) sector 7 -> 384 kB
+    const total = sectors.reduce((s, x) => s + x[1], 0);
+    const lim = total >= 0x200000 ? 0x100000 : total >= 0x100000 ? 0xC0000 : 0x60000;
+    if (img.length > lim) throw new Error(`firmware ${(img.length / 1024).toFixed(0)} kB lớn hơn ${lim / 1024} kB: sẽ đè lên vùng lưu cấu hình`);
     const need = sectors.filter(([sa, sz]) => sa < base + img.length && sa + sz > base);
     flLog(`STM32 DFU: xoá ${need.length} sector (${(img.length / 1024).toFixed(0)} kB)…`);
     let k = 0;

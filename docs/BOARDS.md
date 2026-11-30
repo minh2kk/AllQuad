@@ -186,6 +186,8 @@ GLONASS tắt (thêm nó là 4 hệ, chỉ 4 Hz). M8 / M9 giữ cấu hình 10 H
 | Đổi tham số qua radio | – | chỉ khi **disarm** (FC từ chối khi đã arm, tay TX khóa menu khi công tắc ARM bật). Lưu vào flash bằng mục "Save to FC flash" |
 | Mất link | – | như receiver thường: `fs_delay_ms` không có gói → failsafe (`fs_action`) |
 | `radio_id` | – | gói khác mã bị bỏ: hai tay TX không điều khiển nhầm drone của nhau |
+| Tải CPU | H743 | tác vụ io (2 ms): LoRa 1 lần đọc SPI khi không có gói, nRF24 2 lần; ≤ 10 lần mỗi gói (test kiểm tra). Ước tính < 1 % một lõi 480 MHz. Không chờ trong vòng lặp: phát telemetry LoRa chạy nền (chip tự phát, FC chỉ đọc cờ). Lỗi bus SPI: dừng ngay sau 1 lần hỏng, thử lại sau 2 s |
+| Bộ nhớ | H743 | +7.7 kB flash, +0.1 kB RAM tĩnh; ngăn xếp tác vụ io dùng thêm ≤ 0.8 kB (đo bằng `-fstack-usage`), còn > 2.5 kB trống trong 4 kB. Firmware H743 ~390 kB / 1 MB cho phép (cấu hình nằm ở bank 2) |
 
 ### Bay thử trên bàn (HITL)
 - Chỉ qua cổng USB của FC (không qua WiFi, không qua cổng UART khác), chỉ khi đang disarm.

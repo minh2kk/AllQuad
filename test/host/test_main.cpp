@@ -2747,9 +2747,11 @@ struct FakeSx {
   uint8_t reg[128] = {};
   uint8_t fifo[256] = {};
   std::vector<std::vector<uint8_t>> sent;
+  int calls = 0;
   void install() {
     reg[0x42] = 0x12;
     hal::host::radioSpi = [this](const uint8_t* tx, uint8_t* rx, size_t n) {
+      calls++;
       uint8_t a = tx[0] & 0x7F;
       bool w = tx[0] & 0x80;
       for (size_t i = 1; i < n; i++) {
@@ -2782,10 +2784,11 @@ struct FakeNrf {
   uint8_t reg[32] = {};
   std::deque<std::vector<uint8_t>> rxq;
   std::vector<uint8_t> ack;
-  int acks = 0;
+  int acks = 0, calls = 0;
   bool activated = false;
   void install() {
     hal::host::radioSpi = [this](const uint8_t* tx, uint8_t* rx, size_t n) {
+      calls++;
       uint8_t c = tx[0];
       rx[0] = (uint8_t)(reg[0x07] | (rxq.empty() ? 0x0E : 0x40));
       if (c < 0x20) {
@@ -2919,12 +2922,17 @@ static void testRadioLink() {
             sx.reg[0x39] == 0x12 && sx.reg[0x06] == 0x6C && sx.reg[0x07] == 0x60 && sx.reg[0x08] == 0x00 &&
             sx.reg[0x09] == 0x88 && hal::host::radioCe,
         "SX1278: found, 433.5 MHz SF7 BW500 CR4/8 sync 0x12, 10 dBm PA_BOOST, receiving");
+  RcInput r2{};
+  sx.calls = 0;
+  for (int i = 0; i < 100; i++) radio.poll(2 + i % 3, false, r2);  // nothing on the air (no health check yet)
+  int idleSx = sx.calls;
   aqrBuildControl(pk, 1, 0, 3, us);
   sx.receive(pk, 22);
-  RcInput r2{};
+  sx.calls = 0;
   bool got = radio.poll(10, false, r2);
   CHECK(got && r2.ch[0] == 1000 && r2.rssiDbm == -84 && sx.sent.empty() && sx.reg[0x01] == 0x85,
         "SX1278: control packet -> channels, no answer unless asked");
+  CHECK(idleSx == 100 && sx.calls <= 10, "SX1278 core load: 1 SPI transfer per idle poll (2 ms), <= 10 per packet");
   aqrBuildControl(pk, 2, AQR_FLAG_REPLY, 3, us);
   sx.receive(pk, 22);
   radio.poll(40, false, r2);
@@ -2938,6 +2946,15 @@ static void testRadioLink() {
   sx.reg[0x01] = 0x09;  // brown-out: back in FSK standby
   radio.poll(2000, false, r2);
   CHECK(sx.reg[0x01] == 0x85 && radio.present(), "SX1278: lost setup noticed and the chip set up again");
+  hal::host::radioSpi = nullptr;  // bus fails: dropped after one failed transfer, looked for again later
+  radio.poll(2010, false, r2);
+  radio.poll(2012, false, r2);
+  bool dropped = !radio.present();
+  sx.install();
+  radio.poll(3000, false, r2);
+  bool early = radio.present();
+  radio.poll(4100, false, r2);
+  CHECK(dropped && !early && radio.present(), "SX1278: SPI failure drops the chip, found again after 2 s");
   hal::host::radioSpi = nullptr;
   drv::RadioRx none;
   CHECK(!none.begin(1, 0, 10, 0) && !none.present(), "SX1278: no radio SPI on the board -> not present");
@@ -2952,12 +2969,18 @@ static void testRadioLink() {
             nf.reg[0x1C] == 0x01 && nf.activated && nf.acks == 1 && hal::host::radioCe,
         "nRF24: found, channel from the link id, 250 kbit/s, ack payloads (ACTIVATE on old chips), listening");
   aqrBuildControl(pk, 5, 0, 1, us);
-  nf.rxq.push_back(std::vector<uint8_t>(pk, pk + 22));
   RcInput r3{};
+  nf.calls = 0;
+  for (int i = 0; i < 100; i++) n24.poll(2 + i % 3, false, r3);
+  int idleNrf = nf.calls;
+  nf.rxq.push_back(std::vector<uint8_t>(pk, pk + 22));
+  nf.calls = 0;
   got = n24.poll(10, false, r3);
+  int pktNrf = nf.calls;
   CHECK(got && r3.ch[1] == 1500 && nf.acks == 2 && nf.ack.size() == 32 && aqrTelemValid(nf.ack.data(), 32) &&
             nf.ack[2] == 5,
         "nRF24: control packet -> channels, fresh telemetry loaded into the next acknowledgement");
+  CHECK(idleNrf == 200 && pktNrf <= 10, "nRF24 core load: 2 SPI transfers per idle poll (2 ms), <= 10 per packet");
   hal::host::reset();
 }
 

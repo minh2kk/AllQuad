@@ -1,12 +1,13 @@
 // SH1106 128x64, same page addressing / column offset as Adafruit_SH1106G. Each call sends 32 bytes
 // of the frame buffer only (never a whole blocking refresh): the display goes out between radio
-// packets and never delays one (needs nextSendMs / txBusy from TX.ino).
+// packets and never delays one (needs nextSendMs / OLED_MARGIN_MS from TX.ino).
 void queueDisplay() {
   if (oledReady) { oledPage = 0; oledColumn = 0; oledPending = true; }
 }
 void serviceDisplay() {
-  if (!oledReady || !oledPending || (int32_t)(nextSendMs - millis()) < 6) return;
-  if (txBusy) return;
+  // one 32-byte chunk is ~0.9 ms at 400 kHz: never start one right before the next packet is due
+  // (I2C and the radio's SPI are separate buses, so a packet on the air does not matter)
+  if (!oledReady || !oledPending || (int32_t)(nextSendMs - millis()) < OLED_MARGIN_MS) return;
   uint8_t* buffer = display.getBuffer();
   if (!buffer) { oledReady = false; return; }
   Wire.beginTransmission(OLED_ADDR);

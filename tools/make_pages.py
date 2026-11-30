@@ -80,7 +80,10 @@ def main():
             missing.append("%s (%s)" % (env, kind))
             continue
         data = open(src, "rb").read()
-        if target == "stm" and len(data) > 0x60000:
+        # room before the settings sectors (src/hal/hal_stm32cube.cpp EE[]): H743 1 MB (bank 1),
+        # F405 768 kB, F411 / F722 384 kB
+        lim = 0x100000 if env.startswith("stm32h743") else 0xC0000 if env.startswith("stm32f405") else 0x60000
+        if target == "stm" and len(data) > lim:
             sys.exit("%s: %d bytes, larger than the flasher accepts" % (env, len(data)))
         with open(os.path.join(fw_dir, name), "wb") as f:
             f.write(data)

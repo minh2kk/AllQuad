@@ -23,19 +23,32 @@ constexpr uint8_t MODE_LORA = 0x80, SLEEP = 0x00, STDBY = 0x01, TX = 0x03, RX_CO
 constexpr uint8_t IRQ_RX_DONE = 0x40, IRQ_CRC_ERR = 0x20, IRQ_TX_DONE = 0x08;
 }  // namespace sx
 
+// one SPI transfer; after a failure (bus timeout) nothing more goes out until poll() starts over, so a
+// broken bus costs one HAL timeout per 2 s instead of one per register
+bool RadioRx::xfer(const uint8_t* tx, uint8_t* rx, size_t n) {
+  if (spiErr_) {
+    if (rx) memset(rx, 0, n);
+    return false;
+  }
+  if (hal::spiTransfer(SpiDev::RADIO, tx, rx, n)) return true;
+  spiErr_ = true;
+  if (rx) memset(rx, 0, n);
+  return false;
+}
+
 uint8_t RadioRx::sxRead(uint8_t reg) {
   uint8_t tx[2] = {(uint8_t)(reg & 0x7F), 0}, rx[2] = {0, 0};
-  hal::spiTransfer(SpiDev::RADIO, tx, rx, 2);
+  xfer(tx, rx, 2);
   return rx[1];
 }
 void RadioRx::sxWrite(uint8_t reg, uint8_t v) {
   uint8_t tx[2] = {(uint8_t)(reg | 0x80), v};
-  hal::spiTransfer(SpiDev::RADIO, tx, nullptr, 2);
+  xfer(tx, nullptr, 2);
 }
 void RadioRx::sxReadBuf(uint8_t reg, uint8_t* b, int n) {
   uint8_t tx[40] = {(uint8_t)(reg & 0x7F)}, rx[40];
   if (n > 39) n = 39;
-  hal::spiTransfer(SpiDev::RADIO, tx, rx, (size_t)n + 1);
+  xfer(tx, rx, (size_t)n + 1);
   memcpy(b, rx + 1, (size_t)n);
 }
 void RadioRx::sxWriteBuf(uint8_t reg, const uint8_t* b, int n) {
@@ -43,7 +56,7 @@ void RadioRx::sxWriteBuf(uint8_t reg, const uint8_t* b, int n) {
   if (n > 39) n = 39;
   tx[0] = (uint8_t)(reg | 0x80);
   memcpy(tx + 1, b, (size_t)n);
-  hal::spiTransfer(SpiDev::RADIO, tx, nullptr, (size_t)n + 1);
+  xfer(tx, nullptr, (size_t)n + 1);
 }
 
 bool RadioRx::loraInit() {
@@ -141,7 +154,7 @@ uint8_t RadioRx::nrfCmd(uint8_t cmd, const uint8_t* tx, uint8_t* rx, int n) {
   t[0] = cmd;
   if (tx) memcpy(t + 1, tx, (size_t)n);
   else memset(t + 1, 0xFF, (size_t)n);
-  if (!hal::spiTransfer(SpiDev::RADIO, t, r, (size_t)n + 1)) return 0;
+  if (!xfer(t, r, (size_t)n + 1)) return 0;
   if (rx) memcpy(rx, r + 1, (size_t)n);
   return r[0];
 }
@@ -152,7 +165,7 @@ bool RadioRx::nrfInit() {
   nrfWriteReg(nrf::SETUP_AW, 0x03);  // 5-byte addresses
   uint8_t ch = (uint8_t)aqrNrfChannel(id_);
   nrfWriteReg(nrf::RF_CH, ch);
-  if (nrfReadReg(nrf::SETUP_AW) != 0x03 || nrfReadReg(nrf::RF_CH) != ch) return false;  // no chip
+  if (spiErr_ || nrfReadReg(nrf::SETUP_AW) != 0x03 || nrfReadReg(nrf::RF_CH) != ch) return false;  // no chip
   nrfWriteReg(nrf::RF_SETUP, 0x26);  // 250 kbit/s, 0 dBm (the module's maximum)
   nrfWriteReg(nrf::EN_AA, 0x01);     // auto-acknowledge on pipe 0: the telemetry rides in it
   nrfWriteReg(nrf::EN_RXADDR, 0x01);
@@ -189,8 +202,7 @@ bool RadioRx::nrfPoll(uint32_t now, bool armed, RcInput& rc) {
   if (!(st & nrf::ST_RX_DR) && (nrfReadReg(nrf::FIFO_STATUS) & nrf::FIFO_RX_EMPTY)) {
     if (now - checkMs_ > 1000) {  // still set up (brown-out / loose wire)
       checkMs_ = now;
-      if (nrfReadReg(nrf::RF_CH) != (uint8_t)aqrNrfChannel(id_) || nrfReadReg(nrf::CONFIG) != 0x0F)
-        present_ = nrfInit();
+      if (nrfReadReg(nrf::RF_CH) != (uint8_t)aqrNrfChannel(id_)) present_ = nrfInit();  // reset: RF_CH back to 2
     }
     return false;
   }
@@ -229,16 +241,24 @@ bool RadioRx::begin(uint8_t kind, uint8_t linkId, uint8_t powerDbm, uint32_t now
     hal::radioPin(true);
     hal::delayMs(6);
   }
-  present_ = kind_ == LORA ? loraInit() : nrfInit();
+  present_ = (kind_ == LORA ? loraInit() : nrfInit()) && !spiErr_;
+  spiErr_ = false;
   return present_;
 }
 
 bool RadioRx::poll(uint32_t nowMs, bool armed, RcInput& rc) {
   if (kind_ == NONE) return false;
+  if (spiErr_) {  // the bus failed: drop the chip, look again in 2 s
+    spiErr_ = false;
+    present_ = false;
+    retryMs_ = nowMs;
+    return false;
+  }
   if (!present_) {  // not found (yet): look again every 2 s, without the reset pulse
     if (nowMs - retryMs_ < 2000 || !hal::spiHasDevice(SpiDev::RADIO)) return false;
     retryMs_ = nowMs;
-    present_ = kind_ == LORA ? loraInit() : nrfInit();
+    present_ = (kind_ == LORA ? loraInit() : nrfInit()) && !spiErr_;
+    spiErr_ = false;
     if (!present_) return false;
   }
   return kind_ == LORA ? loraPoll(nowMs, armed, rc) : nrfPoll(nowMs, armed, rc);

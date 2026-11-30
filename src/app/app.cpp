@@ -22,6 +22,9 @@
 #include "../estimation/imu_vote.h"
 #include "../estimation/mag_fit.h"
 #include "../gps/gps_driver.h"
+#if !defined(ALLQUAD_HOST)
+#include "../hal/board.h"  // AQ_HAS_RADIO_RX
+#endif
 #include "../hal/hal.h"
 #include "../logging/blackbox.h"
 #include "../logging/gyro_tap.h"
@@ -59,6 +62,9 @@ drv::RxParser rx;
 drv::RadioRx radio;  // rx_radio: SX1278 / nRF24L01+ on the FC (the TX/ hand-held)
 #else
 #define AQ_RADIO 0
+#endif
+#if (defined(BOARD_STM32H743_DEVEBOX) || defined(BOARD_STM32H743_WEACT)) && !AQ_RADIO
+#error "the H743 boards carry the rx_radio driver (board.h PIN_RADIO_*)"
 #endif
 drv::GpsDriver gps;
 drv::EscTelemetryParser escParser;

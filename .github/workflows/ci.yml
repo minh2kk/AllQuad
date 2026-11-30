@@ -130,6 +130,30 @@ jobs:
           name: firmware-${{ matrix.env }}
           path: .pio/build/${{ matrix.env }}/firmware.*
           retention-days: 14
+  tx:
+    # the TX/ hand-held transmitter sketch (ESP32 Arduino core), LoRa and nRF24 variants; prints the size
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v2
+      - uses: actions/cache@v4
+        with:
+          path: ~/.arduino15
+          key: arduino-esp32-tx-v1
+      - name: ESP32 core and libraries
+        run: |
+          arduino-cli config init --overwrite
+          arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32
+          arduino-cli lib install "LoRa" "RF24" "Adafruit SH110X" "Adafruit GFX Library" "ESP32Encoder"
+      - name: Build TX (LoRa, RF 0) and TX (nRF24, RF 1)
+        run: |
+          for rf in 0 1; do
+            echo "== RF=$rf"
+            arduino-cli compile -b esp32:esp32:esp32 --warnings default \
+              --build-property "compiler.cpp.extra_flags=-DRF=$rf" --build-path build/tx$rf TX
+          done
   qemu:
     runs-on: ubuntu-24.04
     steps:

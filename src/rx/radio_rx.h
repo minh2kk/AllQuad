@@ -6,6 +6,7 @@
 // packet (~26 ms on the air) and goes back to receiving. nRF24: the telemetry rides in the hardware
 // acknowledgement of every packet, loaded ahead into the chip's TX FIFO.
 #pragma once
+#include <stddef.h>
 #include <stdint.h>
 
 #include "../bus/topics.h"
@@ -27,6 +28,7 @@ class RadioRx {
   int lastRssi() const { return rssi_; }
 
  private:
+  bool xfer(const uint8_t* tx, uint8_t* rx, size_t n);
   // SX127x
   bool loraInit();
   bool loraPoll(uint32_t now, bool armed, fc::RcInput& rc);
@@ -49,7 +51,7 @@ class RadioRx {
   AqrLink link_;
   Kind kind_ = NONE;
   uint8_t id_ = 0, power_ = 10;
-  bool present_ = false, txing_ = false;
+  bool present_ = false, txing_ = false, spiErr_ = false;
   uint32_t retryMs_ = 0, txStartMs_ = 0, lastRxMs_ = 0, checkMs_ = 0;
   uint32_t txCount_ = 0;
   int rssi_ = 0;
