@@ -24,6 +24,8 @@ std::function<void(uint8_t, uint8_t)> spiOnWrite;
 std::map<uint8_t, std::map<uint8_t, uint8_t>> i2cRegs;
 std::map<uint8_t, std::map<uint8_t, uint8_t>> i2cWrites;
 bool fakeSpi = false;
+std::function<void(const uint8_t*, uint8_t*, size_t)> radioSpi;
+bool radioCe = false;
 std::deque<uint8_t>& in(Port p) { return inQ[(int)p]; }
 std::string& out(Port p) { return outQ[(int)p]; }
 size_t consoleSpace = 4096;
@@ -63,6 +65,8 @@ void reset() {
   i2cRegs.clear();
   i2cWrites.clear();
   fakeSpi = false;
+  radioSpi = nullptr;
+  radioCe = false;
 }
 }  // namespace host
 
@@ -97,7 +101,10 @@ bool i2cWrite(uint8_t a, uint8_t reg, uint8_t v) {
 bool i2cCommand(uint8_t, uint8_t) { return false; }
 bool i2cReadRaw(uint8_t, uint8_t*, uint8_t) { return false; }
 
-bool spiHasDevice(SpiDev d) { return host::fakeSpi && d == SpiDev::IMU; }
+bool spiHasDevice(SpiDev d) {
+  if (d == SpiDev::RADIO) return (bool)host::radioSpi;
+  return host::fakeSpi && d == SpiDev::IMU;
+}
 void spiSetSpeed(SpiDev, uint32_t) {}
 bool spiRead(SpiDev d, uint8_t reg, uint8_t* buf, size_t len, bool) {
   if (!host::fakeSpi || d != SpiDev::IMU) { memset(buf, 0xFF, len); return false; }
@@ -115,6 +122,18 @@ bool spiWrite(SpiDev d, uint8_t reg, uint8_t v) {
   return true;
 }
 bool spiWriteRaw(SpiDev, const uint8_t*, size_t) { return false; }
+bool spiTransfer(SpiDev d, const uint8_t* tx, uint8_t* rx, size_t n) {
+  if (d != SpiDev::RADIO || !host::radioSpi) return false;
+  std::vector<uint8_t> t(n, 0), r(n, 0);
+  if (tx) memcpy(t.data(), tx, n);
+  host::radioSpi(t.data(), r.data(), n);
+  if (rx) memcpy(rx, r.data(), n);
+  return true;
+}
+bool radioPin(bool high) {
+  host::radioCe = high;
+  return true;
+}
 
 bool portExists(Port) { return true; }
 // the UARTs of the STM32H743 DevEBox map (src/hal/pinmap.cpp uses the same map for the demo drone)

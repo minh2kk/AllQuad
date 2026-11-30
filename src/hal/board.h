@@ -283,6 +283,14 @@
 #define PIN_LED_STRIP PB8   // TIM4_CH3 (DMA1 Stream6)
 #define AQ_HAS_FLASH_LOG 1  // blackbox in the internal flash (bank 2, 896 kB)
 #define AQ_HAS_SDMMC 1      // microSD slot on the board: SDMMC1 4-bit (PC8-PC11, PC12 CLK, PD2 CMD)
+// radio receiver (rx_radio): SX1278 LoRa module or nRF24L01+ on SPI1 (camera header pins: leave the camera
+// unplugged). 3.3 V modules only. SX1278: NSS PA4, SCK PA5, MISO PA6, MOSI PA7, RST PE4 (DIO0 not needed).
+// nRF24L01+: CSN PA4, SCK / MISO / MOSI as above, CE PE4 (IRQ not needed).
+#define PIN_RADIO_SCK PA5
+#define PIN_RADIO_MISO PA6
+#define PIN_RADIO_MOSI PA7
+#define PIN_RADIO_CS PA4
+#define PIN_RADIO_CE PE4
 
 #elif defined(BOARD_ESP32C6_DEVKIT)
 // ---------------- ESP32-C6 DevKitC-1 (single core RISC-V, WiFi 6) ----------------
@@ -350,6 +358,19 @@
 
 #else
 #error "No board selected: see the BOARD_xxx blocks in src/hal/board.h (platformio.ini sets one per env)"
+#endif
+
+// radio receiver chip (rx_radio: SX1278 LoRa / nRF24L01+ for the TX/ hand-held), on its own SPI bus
+// AQ_HAS_RADIO_RX: the board names the pins (the driver is left out of the others: F411 RAM)
+#ifdef PIN_RADIO_CS
+#define AQ_HAS_RADIO_RX 1
+#else
+#define AQ_HAS_RADIO_RX 0
+#define PIN_RADIO_SCK -1
+#define PIN_RADIO_MISO -1
+#define PIN_RADIO_MOSI -1
+#define PIN_RADIO_CS -1
+#define PIN_RADIO_CE -1     // SX127x RESET / nRF24 CE
 #endif
 
 // SD card pins (ESP32 boards; -1 = none: set the sd_ parameters)

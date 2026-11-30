@@ -48,6 +48,8 @@
 #include "../../src/logging/sdlog.h"
 #include "../../src/navigation/mission.h"
 #include "../../src/osd/osd.h"
+#include "../../src/rx/aqradio_proto.h"
+#include "../../src/rx/radio_rx.h"
 #include "../../src/rx/rx_parser.h"
 #include "../../src/safety/safety.h"
 #include "../../src/sensors/sensors.h"
@@ -2738,6 +2740,228 @@ static int crsfMspServe() {
   return 0;
 }
 
+// ---------------------------------------------------------------- TX/ hand-held radio link (rx_radio)
+namespace {
+// register-level SX127x: FIFO with its address pointer, IRQ flags cleared by writing 1, TX captured
+struct FakeSx {
+  uint8_t reg[128] = {};
+  uint8_t fifo[256] = {};
+  std::vector<std::vector<uint8_t>> sent;
+  void install() {
+    reg[0x42] = 0x12;
+    hal::host::radioSpi = [this](const uint8_t* tx, uint8_t* rx, size_t n) {
+      uint8_t a = tx[0] & 0x7F;
+      bool w = tx[0] & 0x80;
+      for (size_t i = 1; i < n; i++) {
+        if (a == 0x00) {
+          uint8_t& p = reg[0x0D];
+          if (w) fifo[p] = tx[i]; else rx[i] = fifo[p];
+          p++;
+        } else if (w) {
+          if (a == 0x12) reg[a] &= (uint8_t)~tx[i];
+          else reg[a] = tx[i];
+          if (a == 0x01 && tx[i] == 0x83) {  // TX: the payload goes out at once
+            sent.push_back(std::vector<uint8_t>(fifo + reg[0x0E], fifo + reg[0x0E] + reg[0x22]));
+            reg[0x12] |= 0x08;
+          }
+        } else rx[i] = reg[a];
+      }
+    };
+  }
+  void receive(const uint8_t* p, int n, uint8_t flags = 0x40) {
+    memcpy(fifo + 100, p, (size_t)n);
+    reg[0x10] = 100;
+    reg[0x13] = (uint8_t)n;
+    reg[0x1A] = 80;  // -84 dBm
+    reg[0x19] = 20;
+    reg[0x12] |= flags;
+  }
+};
+// command-level nRF24L01+: RX FIFO, ack payload captured
+struct FakeNrf {
+  uint8_t reg[32] = {};
+  std::deque<std::vector<uint8_t>> rxq;
+  std::vector<uint8_t> ack;
+  int acks = 0;
+  bool activated = false;
+  void install() {
+    hal::host::radioSpi = [this](const uint8_t* tx, uint8_t* rx, size_t n) {
+      uint8_t c = tx[0];
+      rx[0] = (uint8_t)(reg[0x07] | (rxq.empty() ? 0x0E : 0x40));
+      if (c < 0x20) {
+        uint8_t v = c == 0x17 ? (uint8_t)(rxq.empty() ? 0x01 : 0x00) : reg[c];
+        for (size_t i = 1; i < n; i++) rx[i] = v;
+      } else if (c < 0x40) {
+        uint8_t a = c & 0x1F;
+        if (a == 0x07) reg[a] &= (uint8_t)~tx[1];
+        else if ((a == 0x1D || a == 0x1C) && !activated) {}  // locked until ACTIVATE (old chips)
+        else reg[a] = tx[1];
+      } else if (c == 0x50) activated = true;
+      else if (c == 0x60) rx[1] = rxq.empty() ? 0 : (uint8_t)rxq.front().size();
+      else if (c == 0x61 && !rxq.empty()) {
+        for (size_t i = 1; i < n && i - 1 < rxq.front().size(); i++) rx[i] = rxq.front()[i - 1];
+        rxq.pop_front();
+      } else if (c == 0xE1) ack.clear();
+      else if (c == 0xE2) rxq.clear();
+      else if (c == 0xA8) { ack.assign(tx + 1, tx + n); acks++; }
+    };
+  }
+};
+std::vector<uint8_t> fileBytes(const char* path) {
+  std::vector<uint8_t> v;
+  FILE* f = fopen(path, "rb");
+  if (!f) return v;
+  int ch;
+  while ((ch = fgetc(f)) != EOF) v.push_back((uint8_t)ch);
+  fclose(f);
+  return v;
+}
+}  // namespace
+
+static void testRadioLink() {
+  hal::host::reset();
+  bus::config = Config{};
+  configDefaults(bus::config);
+  CHECK(bus::config.rx_radio == 0 && bus::config.radio_power == 10, "rx_radio: off by default, 10 dBm");
+  // protocol: 12 channels survive the 11-bit packing, CRC catches a flipped bit
+  uint16_t us[12] = {1000, 1500, 2000, 1234, 988, 3035, 1100, 1900, 1501, 1499, 1750, 1250}, back[12];
+  uint8_t pk[22];
+  aqrBuildControl(pk, 7, 0, 3, us);
+  aqrUnpackChannels(pk + 5, back);
+  CHECK(!memcmp(us, back, sizeof(us)) && pk[0] == 'C' && pk[1] == AQR_VERSION && pk[4] == 3,
+        "TX radio: 12 channels x 11 bit round trip in a 22-byte control packet");
+  uint8_t t[32] = {AQR_TELEM, 1};
+  aqrSealTelem(t);
+  bool ok1 = aqrTelemValid(t, 32);
+  t[9] ^= 4;
+  CHECK(ok1 && !aqrTelemValid(t, 32) && aqrNrfChannel(0) == 20 && aqrNrfChannel(9) == 28,
+        "TX radio: telemetry CRC16 checked, nRF24 channel moves with the link id");
+  // the TX folder carries the same protocol file (the sketch cannot include from src/)
+  std::vector<uint8_t> a = fileBytes("src/rx/aqradio_proto.h"), b = fileBytes("TX/aqradio_proto.h");
+  CHECK(!a.empty() && a == b, "TX radio: TX/aqradio_proto.h identical to src/rx/aqradio_proto.h");
+
+  // ---- link layer ----
+  drv::AqrLink link;
+  link.begin(3);
+  RcInput rc{};
+  aqrBuildControl(pk, 1, 0, 4, us);  // other transmitter
+  CHECK(link.handle(pk, 22, -80, 100, false, rc) == drv::AqrLink::IGNORED && !rc.everReceived && link.rejected() == 1,
+        "TX radio: packet with another link id ignored");
+  for (int s = 1; s <= 20; s++) {
+    aqrBuildControl(pk, (uint8_t)s, 0, 3, us);
+    link.handle(pk, 22, -80, 100 + s * 30, false, rc);
+  }
+  uint8_t lqFull = link.linkQuality();
+  for (int s = 30; s <= 60; s += 2) {  // every other packet lost
+    aqrBuildControl(pk, (uint8_t)s, 0, 3, us);
+    link.handle(pk, 22, -80, 2000 + s * 30, false, rc);
+  }
+  CHECK(rc.everReceived && rc.count == 12 && rc.ch[2] == 2000 && rc.ch[12] == 1500 && rc.rssiDbm == -80 &&
+            lqFull >= 99 && link.linkQuality() > 35 && link.linkQuality() < 65,
+        "TX radio: channels into RcInput, link quality from the lost packet numbers");
+  // parameters: get / set disarmed, set refused armed, unknown name, save
+  int ip = paramFind("angle_limit");
+  float was = paramGet(bus::config, ip);
+  aqrBuildParam(pk, 70, 0, 3, AQR_OP_SET, 33000, "angle_limit");
+  uint8_t pp[28];
+  aqrBuildParam(pp, 70, AQR_FLAG_REPLY, 3, AQR_OP_SET, 33000, "angle_limit");
+  CHECK(link.handle(pp, 28, 0, 5000, true, rc) == drv::AqrLink::PARAM, "TX radio: parameter packet taken");
+  link.buildTelemetry(t, 5000);
+  CHECK(aqrTelemValid(t, 32) && t[1] == AQR_T_PARAM && t[3] == AQR_ST_ARMED && paramGet(bus::config, ip) == was,
+        "TX radio: parameter write refused while armed");
+  aqrBuildParam(pp, 71, 0, 3, AQR_OP_SET, 33000, "angle_limit");
+  link.handle(pp, 28, 0, 5030, false, rc);
+  link.buildTelemetry(t, 5030);
+  CHECK(t[1] == AQR_T_PARAM && t[3] == AQR_ST_OK && aqrI32(t + 4) == 33000 && !strncmp((char*)t + 8, "angle_limit", 16) &&
+            paramGet(bus::config, ip) == 33.0f,
+        "TX radio: parameter set disarmed, answer carries the new value");
+  aqrBuildParam(pp, 72, 0, 3, AQR_OP_GET, 0, "no_such_param");
+  link.handle(pp, 28, 0, 5060, false, rc);
+  link.buildTelemetry(t, 5060);
+  bool unk = t[3] == AQR_ST_UNKNOWN;
+  bus::saveRequest = false;
+  aqrBuildParam(pp, 73, 0, 3, AQR_OP_SAVE, 0, "");
+  link.handle(pp, 28, 0, 5090, false, rc);
+  link.buildTelemetry(t, 5090);
+  CHECK(unk && t[3] == AQR_ST_SAVED && bus::saveRequest, "TX radio: unknown name reported, save goes to the flash writer");
+  bus::saveRequest = false;
+  // FC message, then status / position in turn
+  bus::postMessage("Hello from the FC, a long text line");
+  link.buildTelemetry(t, 5100);
+  bool msg = t[1] == AQR_T_MESSAGE && !strncmp((char*)t + 4, "Hello from the FC, a long ", 26);
+  VehicleStatus st{};
+  st.mode = FlightMode::POSHOLD;
+  st.armed = true;
+  st.homeDistance = 123;
+  bus::status.publish(st);
+  BatteryState bs{};
+  bs.voltage = 15.87f;
+  bs.percent = 77;
+  bus::battery.publish(bs);
+  int kinds[3] = {0, 0, 0};
+  bool statusOk = false;
+  for (int i = 0; i < 8; i++) {
+    link.buildTelemetry(t, 5200);
+    if (t[1] < 3) kinds[t[1]]++;
+    if (t[1] == AQR_T_STATUS)
+      statusOk = t[3] == (uint8_t)FlightMode::POSHOLD && (t[5] & AQR_S_ARMED) && aqrU16(t + 6) == 1587 && t[4] == 77 &&
+                 aqrU16(t + 26) == 123;
+  }
+  CHECK(msg && statusOk && kinds[1] == 6 && kinds[2] == 2, "TX radio: FC message first, then status x3 / position");
+  bus::status.publish(VehicleStatus{});
+
+  // ---- SX127x driver ----
+  hal::host::reset();
+  FakeSx sx;
+  sx.install();
+  drv::RadioRx radio;
+  bool up = radio.begin(1, 3, 10, 0);
+  CHECK(up && sx.reg[0x01] == 0x85 && sx.reg[0x1D] == AQR_LORA_MODEM_CONFIG1 && sx.reg[0x1E] == AQR_LORA_MODEM_CONFIG2 &&
+            sx.reg[0x39] == 0x12 && sx.reg[0x06] == 0x6C && sx.reg[0x07] == 0x60 && sx.reg[0x08] == 0x00 &&
+            sx.reg[0x09] == 0x88 && hal::host::radioCe,
+        "SX1278: found, 433.5 MHz SF7 BW500 CR4/8 sync 0x12, 10 dBm PA_BOOST, receiving");
+  aqrBuildControl(pk, 1, 0, 3, us);
+  sx.receive(pk, 22);
+  RcInput r2{};
+  bool got = radio.poll(10, false, r2);
+  CHECK(got && r2.ch[0] == 1000 && r2.rssiDbm == -84 && sx.sent.empty() && sx.reg[0x01] == 0x85,
+        "SX1278: control packet -> channels, no answer unless asked");
+  aqrBuildControl(pk, 2, AQR_FLAG_REPLY, 3, us);
+  sx.receive(pk, 22);
+  radio.poll(40, false, r2);
+  bool answered = sx.sent.size() == 1 && sx.sent[0].size() == 32 && aqrTelemValid(sx.sent[0].data(), 32) &&
+                  sx.sent[0][2] == 2 && sx.reg[0x01] == 0x83;
+  radio.poll(42, false, r2);
+  CHECK(answered && sx.reg[0x01] == 0x85 && radio.telemetrySent() == 1,
+        "SX1278: asked -> one sealed 32-byte telemetry answer, then back to receiving");
+  sx.receive(pk, 22, 0x60);  // CRC error
+  CHECK(!radio.poll(50, false, r2), "SX1278: packet with a CRC error dropped");
+  sx.reg[0x01] = 0x09;  // brown-out: back in FSK standby
+  radio.poll(2000, false, r2);
+  CHECK(sx.reg[0x01] == 0x85 && radio.present(), "SX1278: lost setup noticed and the chip set up again");
+  hal::host::radioSpi = nullptr;
+  drv::RadioRx none;
+  CHECK(!none.begin(1, 0, 10, 0) && !none.present(), "SX1278: no radio SPI on the board -> not present");
+
+  // ---- nRF24 driver ----
+  hal::host::reset();
+  FakeNrf nf;
+  nf.install();
+  drv::RadioRx n24;
+  up = n24.begin(2, 1, 10, 0);
+  CHECK(up && nf.reg[0x05] == 28 && nf.reg[0x06] == 0x26 && nf.reg[0x00] == 0x0F && nf.reg[0x1D] == 0x06 &&
+            nf.reg[0x1C] == 0x01 && nf.activated && nf.acks == 1 && hal::host::radioCe,
+        "nRF24: found, channel from the link id, 250 kbit/s, ack payloads (ACTIVATE on old chips), listening");
+  aqrBuildControl(pk, 5, 0, 1, us);
+  nf.rxq.push_back(std::vector<uint8_t>(pk, pk + 22));
+  RcInput r3{};
+  got = n24.poll(10, false, r3);
+  CHECK(got && r3.ch[1] == 1500 && nf.acks == 2 && nf.ack.size() == 32 && aqrTelemValid(nf.ack.data(), 32) &&
+            nf.ack[2] == 5,
+        "nRF24: control packet -> channels, fresh telemetry loaded into the next acknowledgement");
+  hal::host::reset();
+}
+
 int main(int argc, char** argv) {
   if (argc == 3 && !strcmp(argv[1], "web-dump")) return webDump(argv[2]);
   if (argc == 2 && !strcmp(argv[1], "crsf-msp")) return crsfMspServe();
@@ -2801,6 +3025,7 @@ int main(int argc, char** argv) {
   testAutotuneSteps();
   testSdCard();
   testEeAb();
+  testRadioLink();
   {  // RPM samples: a lone glitch is held back, a real change goes through one sample later, loss at once
     fc::RpmGate g;
     float a = g.update(200), b = g.update(205), c = g.update(900), d = g.update(210), e = g.update(420), f = g.update(430);

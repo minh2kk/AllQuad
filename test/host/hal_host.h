@@ -27,6 +27,9 @@ extern std::function<void(uint8_t reg, uint8_t val)> spiOnWrite;
 extern std::map<uint8_t, std::map<uint8_t, uint8_t>> i2cRegs;  // addr -> registers
 extern std::map<uint8_t, std::map<uint8_t, uint8_t>> i2cWrites;  // last value written
 extern bool fakeSpi;
+// radio chip on SpiDev::RADIO (rx_radio driver tests): full-duplex transfer; empty = no chip
+extern std::function<void(const uint8_t* tx, uint8_t* rx, size_t n)> radioSpi;
+extern bool radioCe;  // SX127x RESET / nRF24 CE level
 extern size_t consoleSpace;       // room in the console TX buffer (tests throttle it)
 extern uint32_t consoleBaudNow;    // 0 = behaves like USB CDC
 // ESC passthrough: tests plug a byte-level fake ESC bootloader in here

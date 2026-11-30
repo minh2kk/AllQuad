@@ -106,7 +106,7 @@ Kiểm tra nhanh trên board: `tools\aqtest.bat` (Windows) gửi `status` / `per
 | Baro | DPS310 / SPL06, **BMP388**, BMP390, BMP280, BME280, MS5611 |
 | Compass | QMC5883L, **QMC5883P**, HMC5883L, IST8310, LIS3MDL |
 | GPS | u-blox M8/M9/M10 (UBX NAV-PVT, tự cấu hình 10 Hz) + NMEA |
-| Receiver | **CRSF / ExpressLRS** (kèm telemetry ngược), SBUS, iBUS |
+| Receiver | **CRSF / ExpressLRS** (kèm telemetry ngược), SBUS, iBUS; trên H743 thêm **SX1278 LoRa / nRF24L01+ cắm thẳng vào FC** cho tay TX tự làm (`TX/`, `rx_radio`) |
 | ESC | DShot300/600 (lệnh đặc biệt), **bidirectional DShot**, **EDT** (nhiệt / áp / dòng qua dây tín hiệu), PWM, OneShot125; telemetry serial BLHeli32 / AM32 / KISS |
 | Khác | TFmini / TF-Luna / TF02, optical flow MSP (3901-L0X, MicoAir MTF-01 / 01P / 02: MSP hoặc Micolink), VTX SmartAudio / Tramp / MSP, LED WS2812, **thẻ microSD** |
 
@@ -632,6 +632,8 @@ FC gửi về tay điều khiển qua ExpressLRS (CRSF), luân phiên mỗi 40 m
 - Cài: chép thư mục `SCRIPTS` vào thẻ SD của tay điều khiển → MODEL → DISPLAY (Telemetry screens) → Screen 1: *Script* → `aqtlm` → MODEL → TELEMETRY → *Discover new* (bật drone) → về màn hình chính, giữ **TELE** (Pocket) để mở. Nút ENTER / PAGE đổi trang.
 - ELRS: bật Telemetry Ratio (mặc định `Std` là đủ; `1:8` cập nhật nhanh hơn).
 - Xem trước trên máy tính: `python3 tools/edgetx/preview.py` (chạy script bằng Lua 5.2 như EdgeTX, xuất ảnh màn hình).
+
+**Tay TX tự làm (ESP32 + SX1278 / nRF24L01+, thư mục `TX/`)**: chip radio cắm thẳng vào SPI1 của FC H743 (`rx_radio 1` LoRa 433 MHz, `2` nRF24), không cần receiver. 12 kênh (~21 Hz LoRa, 100 Hz nRF24), telemetry về màn OLED (chế độ, pin, độ cao, GPS, chất lượng link, lý do không arm, tin nhắn FC) và chỉnh tham số AllQuad theo tên từ menu encoder (chỉ khi disarm). Đấu dây, thư viện, công tắc: [`TX/README.md`](TX/README.md).
 
 **Chỉnh FC từ tay điều khiển** (`tools/edgetx/SCRIPTS/TOOLS/aqcfg.lua`, cần CRSF trên cổng receiver): 4 trang PID / RATES / FILTER / VTX, đọc và ghi qua chính link ELRS (MSP trong khung CRSF 0x7A / 0x7B, cùng cách các script Lua của Betaflight dùng). Cài: chép vào `/SCRIPTS/TOOLS/` → SYS → Tools → `aqcfg`. Con lăn / +- chọn, ENTER sửa rồi ENTER gửi, PAGE đổi trang, mục **SAVE TO FC** để giữ sau khi tắt nguồn. Chỉ đổi được khi đã disarm. Script được thử với chính mã MSP-over-CRSF của firmware (`preview.py`), chưa thử trên tay thật.
 

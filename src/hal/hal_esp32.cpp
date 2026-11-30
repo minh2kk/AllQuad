@@ -123,12 +123,13 @@ void init() {
 }
 
 // ---------------- SPI ----------------
-SPIClass* internal::spiBus(SpiDev d) { return d == SpiDev::OSD ? osdSpi : &SPI; }
+SPIClass* internal::spiBus(SpiDev d) { return d == SpiDev::OSD ? osdSpi : d == SpiDev::RADIO ? nullptr : &SPI; }
 int internal::csPin(SpiDev d) {
   switch (d) {
     case SpiDev::IMU: return PIN_IMU_CS;
     case SpiDev::IMU2: return PIN_IMU2_CS;
     case SpiDev::OSD: return PIN_OSD_CS;
+    case SpiDev::RADIO: return PIN_RADIO_CS;
   }
   return -1;
 }

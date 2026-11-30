@@ -8,7 +8,7 @@ namespace fc {
 // Version history: 16 = VTX, LED strip; 17 = bidirectional DShot, EKF, autotune steps, launch control,
 // RTH sanity check, vibration warning, custom VTX table (appended). New fields are ONLY appended before `crc`:
 // configMigrate() then keeps every setting of an older (shorter) stored config.
-constexpr uint16_t CONFIG_VERSION = 34;
+constexpr uint16_t CONFIG_VERSION = 35;
 
 // fastest flight loop the target sustains (platformio.ini: the H743 runs 3.2-4 kHz)
 #ifndef AQ_LOOP_HZ_MAX
@@ -355,6 +355,10 @@ struct Config {
   // ---- v34: dead reckoning, compass learning ----
   uint8_t dr_time_s;        // GPS lost: keep the position this long from the drag model (EKF), 0 off
   uint8_t mag_learn;        // 1: learn the compass offsets in flight (GPS + turns), saved when disarmed
+  // ---- v35: radio chip on the FC's SPI bus (the TX/ hand-held transmitter) ----
+  uint8_t rx_radio;         // 0 off (serial receiver), 1 SX1278 LoRa 433 MHz, 2 nRF24L01+ 2.4 GHz
+  uint8_t radio_id;         // link id: must match the transmitter (0-255; nRF24 also moves the channel)
+  uint8_t radio_power;      // telemetry transmit power of the SX1278 (dBm, 2-17; the nRF24 always sends 0 dBm)
 
   uint32_t crc;
 };

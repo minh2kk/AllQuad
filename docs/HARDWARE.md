@@ -154,6 +154,9 @@ F405: 168 MHz, flash 1 MB (firmware dùng ~20 %). F722: 216 MHz, I-cache + ART b
 | VBAT (cầu chia 10k/1k) / dòng | PC0 / PC1 |
 | LED / còi / LED strip | PE3 / PD14 / PB8 |
 | microSD (SDMMC1) | PC8–PC11, PC12 CLK, PD2 CMD (khe trên board) |
+| Radio cho tay TX (`rx_radio`): SX1278 NSS / nRF24 CSN | PA4 |
+| Radio SCK / MISO / MOSI (SPI1) | PA5 / PA6 / PA7 |
+| Radio SX1278 RESET / nRF24 CE | PE4 (DIO0 / IRQ không cần) |
 
 INT1 không nối thì đặt `imu_sync 0` (vòng bay chạy theo timer).
 

@@ -1632,5 +1632,17 @@
 "· Yaw: Vọt lố {n}%": "· Yaw: overshoot {n}%",
 "· yaw: Vọt lố {n}%": "· yaw: overshoot {n}%",
 "· Đáp ứng bước vọt quá setpoint (lên {n}% sau {n} ms) (ít dữ liệu: {n} đoạn). P yếu so với I/feedforward: tăng P và D, giảm nhẹ I.": "· The step response overshoots the setpoint ({n}% after {n} ms) (little data: {n} segments). P is weak against I / feedforward: raise P and D, lower I slightly.",
-"· Mỗi ô bản đồ đã hiện được lưu trong trình duyệt này (tối đa ~{n} ô, ô cũ nhất bị xoá trước). Ra bãi bay không có mạng vẫn thấy khu vực đã xem trước ở nhà.\n    Có thể nhập file ZIP chứa ô dạng": "· Every map tile shown is kept in this browser (up to ~{n} tiles, the oldest go first). In the field without internet the area you looked at at home still shows.\n    You can import a ZIP of tiles laid out as"
+"· Mỗi ô bản đồ đã hiện được lưu trong trình duyệt này (tối đa ~{n} ô, ô cũ nhất bị xoá trước). Ra bãi bay không có mạng vẫn thấy khu vực đã xem trước ở nhà.\n    Có thể nhập file ZIP chứa ô dạng": "· Every map tile shown is kept in this browser (up to ~{n} tiles, the oldest go first). In the field without internet the area you looked at at home still shows.\n    You can import a ZIP of tiles laid out as",
+"Công suất phát telemetry SX1278": "SX1278 telemetry power",
+"Công suất phát telemetry SX1278: dBm, {n} dBm = {n} mW": "SX1278 telemetry power: dBm, {n} dBm = {n} mW",
+"dBm, {n} dBm = {n} mW": "dBm, {n} dBm = {n} mW",
+"Mã liên kết radio": "Radio link id",
+"Mã liên kết radio: phải trùng LINK_ID của tay TX": "Radio link id: must match LINK_ID of the transmitter",
+"Radio gắn trên FC": "Radio on the FC",
+"Radio gắn trên FC: SX1278 / nRF24 cho tay TX trong thư mục TX, chỉ H743": "Radio on the FC: SX1278 / nRF24 for the transmitter in the TX folder, H743 only",
+"SX1278 / nRF24 cho tay TX trong thư mục TX, chỉ H743": "SX1278 / nRF24 for the transmitter in the TX folder, H743 only",
+"Tắt (receiver UART)": "Off (UART receiver)",
+"phải trùng LINK_ID của tay TX": "must match LINK_ID of the transmitter",
+"Radio trên FC (tay TX riêng)": "Radio on the FC (own transmitter)",
+"SX1278 hoặc nRF24L01+ cắm vào SPI1 của H743 (PA4-PA7, PE4). Tay TX: thư mục TX trong mã nguồn.": "SX1278 or nRF24L01+ on SPI1 of the H743 (PA4-PA7, PE4). Transmitter: the TX folder in the source."
 }

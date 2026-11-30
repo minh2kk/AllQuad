@@ -11,7 +11,7 @@
 
 namespace hal {
 
-static uint32_t spiHz[3] = {1000000, 1000000, 1000000};
+static uint32_t spiHz[4] = {1000000, 1000000, 1000000, 1000000};
 
 uint32_t micros() { return ::micros(); }
 uint32_t millis() { return ::millis(); }
@@ -193,6 +193,26 @@ bool spiWriteRaw(SpiDev d, const uint8_t* data, size_t len) {
   return true;
 }
 
+bool spiTransfer(SpiDev d, const uint8_t* tx, uint8_t* rx, size_t len) {
+  SPIClass* bus = internal::spiBus(d);
+  int cs = internal::csPin(d);
+  if (!bus || cs < 0) return false;
+  bus->beginTransaction(SPISettings(spiHz[(int)d], MSBFIRST, SPI_MODE0));
+  digitalWrite(cs, LOW);
+  for (size_t i = 0; i < len; i++) {
+    uint8_t v = bus->transfer(tx ? tx[i] : 0);
+    if (rx) rx[i] = v;
+  }
+  digitalWrite(cs, HIGH);
+  bus->endTransaction();
+  return true;
+}
+bool radioPin(bool high) {
+  if (PIN_RADIO_CE < 0) return false;
+  digitalWrite(PIN_RADIO_CE, high ? HIGH : LOW);
+  return true;
+}
+
 // ---------------- serial ports ----------------
 static PortStats pStats[(int)Port::COUNT];
 static bool pOpen[(int)Port::COUNT];
@@ -269,7 +289,7 @@ void internal::commonInit() {
   pinMode(PIN_BUZZER, OUTPUT);
   ledSet(false);
   buzzerSet(false);
-  const SpiDev devs[] = {SpiDev::IMU, SpiDev::IMU2, SpiDev::OSD};
+  const SpiDev devs[] = {SpiDev::IMU, SpiDev::IMU2, SpiDev::OSD, SpiDev::RADIO};
   for (SpiDev d : devs) {
     int cs = csPin(d);
     if (cs >= 0) { pinMode(cs, OUTPUT); digitalWrite(cs, HIGH); }

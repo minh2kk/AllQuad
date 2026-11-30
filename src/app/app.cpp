@@ -29,6 +29,7 @@
 #include "../navigation/mission.h"
 #include "../osd/menu.h"
 #include "../osd/osd.h"
+#include "../rx/radio_rx.h"
 #include "../rx/rx_parser.h"
 #include "../web/credentials.h"
 #include "../web/web.h"
@@ -53,6 +54,12 @@ uint16_t loopHz = 1000;
 constexpr int NPORTS = (int)Port::COUNT;
 PortFn portFn[NPORTS];
 drv::RxParser rx;
+#if AQ_HAS_RADIO_RX || defined(ALLQUAD_HOST)
+#define AQ_RADIO 1
+drv::RadioRx radio;  // rx_radio: SX1278 / nRF24L01+ on the FC (the TX/ hand-held)
+#else
+#define AQ_RADIO 0
+#endif
 drv::GpsDriver gps;
 drv::EscTelemetryParser escParser;
 drv::TfminiParser tfmini;
@@ -694,7 +701,7 @@ void ioTask(void*) {
       comms::MspFrame mf;
       if (rx.takeMsp(chunk, cn, origin) && crsfMsp.feed(chunk, cn, origin, mf)) mspCrsf.handle(mf, now);
     }
-    if (got && !hitl::ownsRc()) {
+    if (got && !hitl::ownsRc() && !(AQ_RADIO && bus::config.rx_radio)) {  // rx_radio: the radio chip is the receiver
       RcInput rc = rx.rc();
       rcRemap(bus::config, rc.ch, rc.count);  // channel order (AETR / TAER ...) from rc_ch_*
       bus::rc.publish(rc);
@@ -727,6 +734,28 @@ void ioTask(void*) {
       if (n) hal::portWrite(rxPort, frame, n);
     }
   }
+#if AQ_RADIO
+  if (bus::config.rx_radio) {
+    RcInput rc = bus::rc.get();
+    if (radio.poll(now, bus::status.get().armed, rc) && !hitl::ownsRc()) {
+      rcRemap(bus::config, rc.ch, rc.count);
+      bus::rc.publish(rc);
+    }
+    bus::rxLink.frames = radio.link().packets();
+    bus::rxLink.crcErrors = radio.link().rejected();
+    static bool told = false;
+    if (!told && now > 5000) {
+      told = true;
+      if (!radio.present())
+        bus::postMessage(radio.kind() == drv::RadioRx::LORA ? "Radio: no SX1278 on the radio SPI" : "Radio: no nRF24L01 on the radio SPI");
+    }
+  }
+#else
+  if (bus::config.rx_radio) {
+    static bool told = false;
+    if (!told && now > 5000) { told = true; bus::postMessage("Radio: rx_radio not supported on this board"); }
+  }
+#endif
   bool gpsNew = gpsPort != Port::COUNT && gps.poll();
   if (gpsPort != Port::COUNT) {
     bus::gpsLink.port = (uint8_t)gpsPort;
@@ -976,6 +1005,9 @@ void start(const Drivers& d, bool configureGps) {
     if (portFn[i] == PortFn::MSP || portFn[i] == PortFn::DISPLAYPORT) msp[i].begin(p);
     msp[i].setDisplayPort(portFn[i] == PortFn::DISPLAYPORT);
   }
+#if AQ_RADIO
+  if (c.rx_radio) radio.begin(c.rx_radio, c.radio_id, c.radio_power, os::timeMs());
+#endif
   if (gpsPort != Port::COUNT && configureGps) gps.begin(gpsPort);
   else if (gpsPort != Port::COUNT) { hal::portOpen(gpsPort, 115200); gps.attach(gpsPort); }
   mav[(int)Port::CONSOLE].begin(Port::CONSOLE, true);

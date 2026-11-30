@@ -63,6 +63,9 @@ Bộ nhớ: `esp32dev` dùng 94 % ô firmware 1.625 MB trước khi cắt trang 
 - DShot hai chiều: ngắt DMA đảo chân ngay khi khung DShot gửi xong, vòng bay không đứng chờ. Nếu ngắt
   không tới 3 lần thì quay về cách đứng chờ. `perf` cho biết cách đang dùng.
 - Thẻ SD 4-bit (SDMMC) cố định trên board, cùng blackbox trong flash 896 kB.
+- **Radio trên FC** (`rx_radio`, chỉ H743): SX1278 LoRa hoặc nRF24L01+ trên SPI1 (PA4 CS, PA5 SCK, PA6 MISO,
+  PA7 MOSI, PE4 RESET / CE) cho tay TX trong `TX/`. Các chân này nằm trên đầu cắm camera: **không cắm camera**
+  khi dùng radio. Không cần chân DIO0 / IRQ (FC đọc thanh ghi mỗi 2 ms trong tác vụ io, vài lần đọc SPI).
 
 ## Theo từng loại cấu hình
 
@@ -173,6 +176,16 @@ GLONASS tắt (thêm nó là 4 hệ, chỉ 4 Hz). M8 / M9 giữ cấu hình 10 H
 | 1 serial (OpenLog) | mọi board | cần một cổng ở chức năng Blackbox |
 | 2 flash trong chip | ESP32 (640 kB), H743 (896 kB) | xoá nền khi disarm |
 | 3 thẻ SD | ESP32 (SPI / SDMMC theo board), H743 (SDMMC) | gyro tần số cao (`bb_gyro_s`) chỉ ghi ở đây |
+
+### Radio gắn trên FC cho tay TX riêng (`rx_radio`, cấu hình v35)
+| Cấu hình | Board | Giới hạn / ghi chú |
+|---|---|---|
+| `rx_radio 1` SX1278 LoRa 433.5 MHz | **chỉ H743** (WeAct, DevEBox) | ~21 gói/s (SF7 BW500, gói 22 byte ~20 ms trên không), cứ 4 gói FC trả 1 gói telemetry. Công suất telemetry `radio_power` 2–17 dBm, **mặc định 10 dBm (10 mW)**: nhiều nước giới hạn 433 MHz ở 10 mW và chu kỳ phát; tay TX phát gần 40 % thời gian, vượt giới hạn 10 % ở châu Âu. Kiểm tra quy định nơi bay |
+| `rx_radio 2` nRF24L01+ 2.4 GHz | **chỉ H743** | 100 gói/s, 250 kbit/s, telemetry nằm trong gói ACK (không tốn thêm thời gian phát). Kênh = 20 + 8 × (`radio_id` mod 8). Tầm ngắn (module có PA/LNA xa hơn); 0 dBm cố định |
+| `rx_radio` khác 0 | mọi board khác | **không có**: không có chân, F411 thiếu RAM. FC báo "Radio: rx_radio not supported on this board" và **không nhận RC** (receiver UART cũng bị bỏ qua): đặt về 0 |
+| Đổi tham số qua radio | – | chỉ khi **disarm** (FC từ chối khi đã arm, tay TX khóa menu khi công tắc ARM bật). Lưu vào flash bằng mục "Save to FC flash" |
+| Mất link | – | như receiver thường: `fs_delay_ms` không có gói → failsafe (`fs_action`) |
+| `radio_id` | – | gói khác mã bị bỏ: hai tay TX không điều khiển nhầm drone của nhau |
 
 ### Bay thử trên bàn (HITL)
 - Chỉ qua cổng USB của FC (không qua WiFi, không qua cổng UART khác), chỉ khi đang disarm.

@@ -23,6 +23,8 @@
 #define AQ_I2C_AF 4
 #define AQ_SPI_IMU SPI2          // PB13-PB15
 #define AQ_SPI_IMU_AF 5
+#define AQ_SPI_RADIO SPI1        // PA5-PA7: SX1278 / nRF24L01+ (rx_radio)
+#define AQ_SPI_RADIO_AF 5
 #define AQ_PWM_TIM TIM2          // PA0-PA3 = CH1-CH4
 #define AQ_PWM_AF 1
 #define AQ_PWM_CHANNELS {1, 2, 3, 4}

@@ -1788,6 +1788,7 @@ function buildRx() {
   p.innerHTML = "";
   pcard(p, "Quanh tâm cần", ["rc_deadband", "rc_smooth_hz"], "Vùng chết nhỏ giúp drone không trôi khi cần không về đúng 1500 µs; lớn quá thì cần bị \"ì\" quanh tâm.");
   pcard(p, "Receiver & arm", ["rx_protocol", "arm_throttle_max", "fs_delay_ms"]);
+  pcard(p, "Radio trên FC (tay TX riêng)", ["rx_radio", "radio_id", "radio_power"], "SX1278 hoặc nRF24L01+ cắm vào SPI1 của H743 (PA4-PA7, PE4). Tay TX: thư mục TX trong mã nguồn.");
   rxDraw(S.status);
 }
 function rxWizStart() {

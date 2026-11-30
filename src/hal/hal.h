@@ -45,13 +45,18 @@ int i2cSoftScan(bool swapped, uint8_t* out, int max);
 void i2cLineLevels(bool& sda, bool& scl);   // the lines right now
 
 // ---- SPI ----
-enum class SpiDev : uint8_t { IMU = 0, IMU2 = 1, OSD = 2 };  // IMU2 = BMI088 accelerometer CS
+// IMU2 = BMI088 accelerometer CS; RADIO = SX127x LoRa / nRF24L01+ receiver chip on its own bus (rx_radio)
+enum class SpiDev : uint8_t { IMU = 0, IMU2 = 1, OSD = 2, RADIO = 3 };
 bool spiHasDevice(SpiDev d);
 void spiSetSpeed(SpiDev d, uint32_t hz);
 // reads `len` bytes from reg (bit7 set). dummy = discard one byte first (BMI088 accel).
 bool spiRead(SpiDev d, uint8_t reg, uint8_t* buf, size_t len, bool dummy = false);
 bool spiWrite(SpiDev d, uint8_t reg, uint8_t val);
 bool spiWriteRaw(SpiDev d, const uint8_t* data, size_t len);  // chip-select around the whole buffer
+// full duplex, chip-select around the whole buffer (rx may be nullptr); radio chips use their own commands
+bool spiTransfer(SpiDev d, const uint8_t* tx, uint8_t* rx, size_t len);
+// the radio chip's second pin: SX127x RESET (low = reset) / nRF24 CE (high = listen). False: no such pin.
+bool radioPin(bool high);
 
 // ---- serial ports ----
 // SERIAL4 / 5 come after CONSOLE so the stored port indices (0-3) keep their meaning

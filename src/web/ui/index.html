@@ -2041,6 +2041,9 @@ const HINT = {
   follow_alt: "FOLLOW: độ cao so với nhà, m; 0 = giữ độ cao lúc bật",
   dr_time_s: "Mất GPS: giữ vị trí bằng mô hình cản gió (EKF) trong bấy nhiêu giây, 0 tắt",
   mag_learn: "Tự học độ lệch la bàn khi bay: cần GPS và vài vòng quay, lưu khi hạ cánh",
+  rx_radio: "Radio gắn trên FC: SX1278 / nRF24 cho tay TX trong thư mục TX, chỉ H743",
+  radio_id: "Mã liên kết radio: phải trùng LINK_ID của tay TX",
+  radio_power: "Công suất phát telemetry SX1278: dBm, 10 dBm = 10 mW",
   baro_dyn: "Sửa baro theo tốc độ ngang: m trên (m/s)², 0 tắt; dương khi baro đọc thấp lúc bay nhanh",
   rf_max_m: "Tầm xa tối đa cảm biến khoảng cách (m)", flow_scale: "Hệ số optical flow", flow_align: "Hướng lắp optical flow",
   flow_flip: "Lật trục optical flow", osd_backend: "Loại OSD", osd_pal: "Camera chuẩn PAL (tắt = NTSC)", osd_canvas: "Lưới chữ OSD (canvas)", osd_font: "Ký hiệu OSD",
@@ -2070,7 +2073,7 @@ const ENUMS = {
   fs_action: ["Tắt motor", "Hạ cánh", "Bay về (RTH)", "SmartRTL"],
   bat_smart_rth: ["Tắt", "Chỉ cảnh báo", "Cảnh báo + bay về"], headfree_type: ["Hướng lúc arm", "Khoá theo nhà"], bat_fs_action: ["Chỉ cảnh báo", "Hạ cánh", "Bay về (RTH)", "SmartRTL"],
   pid_profile: ["Profile 1", "Profile 2", "Profile 3"], motor_protocol: ["PWM", "OneShot125", "DShot300", "DShot600"],
-  rx_protocol: ["CRSF / ELRS", "SBUS", "iBUS"], osd_backend: ["Tắt", "MAX7456 (analog)", "MSP DisplayPort (digital)"],
+  rx_protocol: ["CRSF / ELRS", "SBUS", "iBUS"], rx_radio: ["Tắt (receiver UART)", "SX1278 LoRa 433 MHz", "nRF24L01+ 2.4 GHz"], osd_backend: ["Tắt", "MAX7456 (analog)", "MSP DisplayPort (digital)"],
   dyn_notch_count: ["Tắt", "1 notch", "2 notch"],
   osd_canvas: ["Tự động", "SD 30×16", "HD 50×18 (HDZero)", "HD 53×20 (DJI, Walksnail)", "HD 60×22"], osd_font: ["Icon Betaflight", "Chỉ chữ"],
 };

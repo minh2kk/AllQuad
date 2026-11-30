@@ -704,19 +704,20 @@ struct SpiBus {
   uint32_t curHz = 0;
   bool up = false;
 };
-static SpiBus spiImu, spiOsd;
-static uint32_t spiHz[3] = {1000000, 1000000, 1000000};
+static SpiBus spiImu, spiOsd, spiRadio;
+static uint32_t spiHz[4] = {1000000, 1000000, 1000000, 1000000};
 
 static int csPin(SpiDev d) {
   switch (d) {
     case SpiDev::IMU: return PIN_IMU_CS;
     case SpiDev::IMU2: return PIN_IMU2_CS;
     case SpiDev::OSD: return PIN_OSD_CS;
+    case SpiDev::RADIO: return PIN_RADIO_CS;
   }
   return -1;
 }
 static SpiBus* spiBus(SpiDev d) {
-  SpiBus* b = d == SpiDev::OSD ? &spiOsd : &spiImu;
+  SpiBus* b = d == SpiDev::OSD ? &spiOsd : d == SpiDev::RADIO ? &spiRadio : &spiImu;
   return b->up ? b : nullptr;
 }
 
@@ -906,7 +907,7 @@ bool spiRead(SpiDev d, uint8_t reg, uint8_t* buf, size_t len, bool dummy) {
   if (!b || cs < 0) return false;
   spiApplySpeed(*b, spiHz[(int)d]);
 #if defined(STM32H7xx)
-  if (d != SpiDev::OSD && len + 2 <= 40 && spiFast != 0) {
+  if (d != SpiDev::OSD && d != SpiDev::RADIO && len + 2 <= 40 && spiFast != 0) {
     if (spiFast == 1) {
       if (spiReadFast(*b, cs, reg, buf, len, dummy)) return true;
       spiFast = 0;  // timeout: HAL from now on (and this read too)
@@ -957,6 +958,22 @@ bool spiWriteRaw(SpiDev d, const uint8_t* data, size_t len) {
   bool ok = spiXfer(*b, data, nullptr, len);
   gpio::write(cs, true);
   return ok;
+}
+
+bool spiTransfer(SpiDev d, const uint8_t* tx, uint8_t* rx, size_t len) {
+  SpiBus* b = spiBus(d);
+  int cs = csPin(d);
+  if (!b || cs < 0) return false;
+  spiApplySpeed(*b, spiHz[(int)d]);
+  gpio::write(cs, false);
+  bool ok = spiXfer(*b, tx, rx, len);
+  gpio::write(cs, true);
+  return ok;
+}
+bool radioPin(bool high) {
+  if (PIN_RADIO_CE < 0) return false;
+  gpio::write(PIN_RADIO_CE, high);
+  return true;
 }
 
 // ============================================================ analog
@@ -1056,16 +1073,20 @@ void init() {
   if (PIN_BUZZER >= 0) gpio::config(PIN_BUZZER, gpio::OUT, gpio::NOPULL, false, 0);
   ledSet(false);
   buzzerSet(false);
-  const SpiDev devs[] = {SpiDev::IMU, SpiDev::IMU2, SpiDev::OSD};
+  const SpiDev devs[] = {SpiDev::IMU, SpiDev::IMU2, SpiDev::OSD, SpiDev::RADIO};
   for (SpiDev d : devs) {
     int cs = csPin(d);
     if (cs >= 0) { gpio::write(cs, true); gpio::config(cs, gpio::OUT, gpio::NOPULL, false, 2); }
   }
+  if (PIN_RADIO_CE >= 0) { gpio::write(PIN_RADIO_CE, true); gpio::config(PIN_RADIO_CE, gpio::OUT, gpio::NOPULL, false, 1); }
   i2cPrepare();
   i2cStart();
   spiBusInit(spiImu, AQ_SPI_IMU, AQ_SPI_IMU_AF, PIN_SPI_SCK, PIN_SPI_MISO, PIN_SPI_MOSI);
 #if defined(AQ_SPI_OSD)
   if (PIN_OSD_CS >= 0) spiBusInit(spiOsd, AQ_SPI_OSD, AQ_SPI_OSD_AF, PIN_OSD_SCK, PIN_OSD_MISO, PIN_OSD_MOSI);
+#endif
+#if defined(AQ_SPI_RADIO)
+  if (PIN_RADIO_CS >= 0) spiBusInit(spiRadio, AQ_SPI_RADIO, AQ_SPI_RADIO_AF, PIN_RADIO_SCK, PIN_RADIO_MISO, PIN_RADIO_MOSI);
 #endif
   adcInit();
   resetReason();
