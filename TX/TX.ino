@@ -11,12 +11,11 @@
   - stick calibration kept in the ESP32 EEPROM, as before
 
   Libraries (Arduino library manager): LoRa (Sandeep Mistry), RF24 (TMRh20), Adafruit SH110X,
-  Adafruit GFX, ESP32Encoder. Board: ESP32 Dev Module. See README.md for the wiring and the FC side.
+  Adafruit GFX (the encoder is read here, no library). Board: ESP32 Dev Module. See README.md for the wiring and the FC side.
 */
 #include <Adafruit_GFX.h>
 #include <Adafruit_SH110X.h>
 #include <EEPROM.h>
-#include <ESP32Encoder.h>
 #include <LoRa.h>
 #include <SPI.h>
 #include <Wire.h>
@@ -37,6 +36,7 @@
 #define RTH_ON_LEVEL HIGH    // bp1
 #define POSHOLD_ON_LEVEL HIGH  // bp2
 #define ALTHOLD_ON_LEVEL HIGH  // bt2: ALTHOLD (else ANGLE)
+#define ENC_COUNTS_PER_STEP 4  // quadrature edges per menu step (KY-040: 4 per click; 2 if one click skips)
 
 // ======================= PINS (unchanged) =======================
 #define LORA_SCK 18
@@ -63,7 +63,16 @@
 #define OLED_ADDR 0x3C
 
 Adafruit_SH1106G display(128, 64, &Wire, -1);
-ESP32Encoder encoder;
+// rotary encoder: both pins on interrupts, Gray-code table (bounces cancel out). GPIO 36 / 39 have no
+// internal pull-ups: the encoder board's resistors (or external 10k to 3.3 V) are needed, as before.
+static volatile int32_t encCount = 0;
+static volatile uint8_t encState = 0;
+static void IRAM_ATTR encIsr() {
+  static const int8_t step[16] = {0, -1, 1, 0, 1, 0, 0, -1, -1, 0, 0, 1, 0, 1, -1, 0};
+  uint8_t s = (uint8_t)((digitalRead(ENC_CLK) << 1) | digitalRead(ENC_DT));
+  encCount += step[(encState << 2) | s];
+  encState = s;
+}
 RF24 nrf(NRF_CE, NRF_CSN);
 
 // ======================= stick calibration (EEPROM, same layout as before) =======================
@@ -498,13 +507,10 @@ static void serviceInput() {
     stable = v;
     if (!stable) press();
   }
-  static int64_t prev = 0;
-  int64_t cur = encoder.getCount();
-  if (cur != prev) {
-    int d = cur > prev ? 1 : -1;
-    prev = cur;
-    turn(d);
-  }
+  static int32_t prev = 0;
+  int32_t cur = encCount;
+  while (cur - prev >= ENC_COUNTS_PER_STEP) { prev += ENC_COUNTS_PER_STEP; turn(1); }
+  while (prev - cur >= ENC_COUNTS_PER_STEP) { prev -= ENC_COUNTS_PER_STEP; turn(-1); }
   if (screen == CAL_RUN) {  // record the range while the stick moves
     int raw2 = analogRead(calPin[calSel]);
     uint16_t& lo = calTmp[calSel * 2];
@@ -677,8 +683,11 @@ void setup() {
   pinMode(PIN_BP1, INPUT_PULLUP);
   pinMode(PIN_BP2, INPUT_PULLUP);
   pinMode(ENC_SW, INPUT_PULLUP);
-  encoder.attachHalfQuad(ENC_CLK, ENC_DT);
-  encoder.clearCount();
+  pinMode(ENC_CLK, INPUT);
+  pinMode(ENC_DT, INPUT);
+  encState = (uint8_t)((digitalRead(ENC_CLK) << 1) | digitalRead(ENC_DT));
+  attachInterrupt(digitalPinToInterrupt(ENC_CLK), encIsr, CHANGE);
+  attachInterrupt(digitalPinToInterrupt(ENC_DT), encIsr, CHANGE);
   delay(250);
   Wire.begin();
   Wire.setClock(400000);

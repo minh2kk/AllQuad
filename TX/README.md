@@ -19,7 +19,9 @@ include được file ngoài thư mục sketch); test của firmware kiểm tra 
 
 1. Arduino IDE, board **ESP32 Dev Module**.
 2. Thư viện (Library Manager): **LoRa** (Sandeep Mistry), **RF24** (TMRh20), **Adafruit SH110X**,
-   **Adafruit GFX**, **ESP32Encoder**.
+   **Adafruit GFX**. Encoder đọc bằng ngắt ngay trong sketch (bỏ thư viện ESP32Encoder: bản mới không
+   biên dịch được với lõi ESP32 3.3). Nếu một nấc xoay nhảy 2 dòng hoặc phải xoay 2 nấc mới nhảy, đổi
+   `ENC_COUNTS_PER_STEP` (4 hoặc 2).
 3. Mở `TX/TX.ino`, chỉnh phần SETTINGS ở đầu file:
    - `RF`: 0 LoRa, 1 nRF24.
    - `LINK_ID`: mã liên kết, phải trùng tham số `radio_id` của FC (mặc định 0).

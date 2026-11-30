@@ -146,7 +146,7 @@ jobs:
           arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
           arduino-cli core update-index
           arduino-cli core install esp32:esp32
-          arduino-cli lib install "LoRa" "RF24" "Adafruit SH110X" "Adafruit GFX Library" "ESP32Encoder"
+          arduino-cli lib install "LoRa" "RF24" "Adafruit SH110X" "Adafruit GFX Library"
       - name: Build TX (LoRa, RF 0) and TX (nRF24, RF 1)
         run: |
           for rf in 0 1; do
