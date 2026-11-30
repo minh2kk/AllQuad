@@ -2862,7 +2862,6 @@ static void testRadioLink() {
   // parameters: get / set disarmed, set refused armed, unknown name, save
   int ip = paramFind("angle_limit");
   float was = paramGet(bus::config, ip);
-  aqrBuildParam(pk, 70, 0, 3, AQR_OP_SET, 33000, "angle_limit");
   uint8_t pp[28];
   aqrBuildParam(pp, 70, AQR_FLAG_REPLY, 3, AQR_OP_SET, 33000, "angle_limit");
   CHECK(link.handle(pp, 28, 0, 5000, true, rc) == drv::AqrLink::PARAM, "TX radio: parameter packet taken");
