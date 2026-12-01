@@ -928,6 +928,10 @@ function calBuild() {
         <h4 style="margin:14px 0 6px">Hướng lắp compass</h4>
         ${sel("mag_align")}
         <p class="muted" style="margin:6px 0 0">Compass trên module GPS: mũi tên trên module hướng về mũi drone là 0°. Sau khi đổi: Áp dụng, rồi quay drone 360° và xem hướng trên tab Điều hướng có đổi đúng chiều không.</p>
+        ${has("imu_hw") ? `<h4 style="margin:14px 0 6px">Loại chip cảm biến</h4>
+        <div class="hwsel">${["imu_hw", "baro_hw", "mag_hw"].map((n) => `<label class="muted">${n === "imu_hw" ? "IMU" : n === "baro_hw" ? "Baro" : "Compass"}
+          <select data-p="${n}" class="btn" style="width:100%">${(ENUMS[n] || []).map((t, i) => `<option value="${i}">${t}</option>`).join("")}</select></label>`).join("")}</div>
+        <p class="muted" style="margin:6px 0 0">Tự động: firmware thử mọi chip. Chọn một loại khi nó bị nhận nhầm (MS5607 / MS5611 cùng ID) hoặc để bỏ baro / compass. Có tác dụng sau khi Lưu và khởi động lại; IMU chọn sai vẫn tự tìm chip khác.</p>` : ""}
       </div>
     </div>
     <p class="muted" style="margin-bottom:0">Đổi hướng lắp có tác dụng ngay sau khi bấm Áp dụng: nghiêng drone và xem mô hình 3D. Nhớ Lưu vào flash, rồi hiệu chuẩn lại accel.</p>`;

@@ -2984,6 +2984,283 @@ static void testRadioLink() {
   hal::host::reset();
 }
 
+// ---- more IMU / baro / compass chips, chip choice (imu_hw / baro_hw / mag_hw)
+static void putBe16(std::map<uint8_t, uint8_t>& r, uint8_t reg, int v) {
+  r[reg] = (uint8_t)(v >> 8);
+  r[(uint8_t)(reg + 1)] = (uint8_t)v;
+}
+static bool near3(const Vec3& v, float x, float y, float z, float tol) {
+  return fabsf(v.x - x) < tol && fabsf(v.y - y) < tol && fabsf(v.z - z) < tol;
+}
+
+static void testSensorChips() {
+  using namespace drv;
+  // parameter ranges match the families the probes know
+  CHECK(paramInfo(paramFind("imu_hw")).max == IMU_HW_COUNT - 1 && paramInfo(paramFind("baro_hw")).max == BARO_HW_COUNT - 1 &&
+            paramInfo(paramFind("mag_hw")).max == MAG_HW_COUNT - 1,
+        "imu_hw / baro_hw / mag_hw ranges = the chip families");
+  Config d{};
+  configDefaults(d);
+  CHECK(d.imu_hw == IMU_AUTO && d.baro_hw == BARO_AUTO && d.mag_hw == MAG_AUTO, "sensor choice: auto by default");
+  Vec3 g, a, f;
+
+  // ---- BMI270: configuration upload, data (accel first), 16.384 LSB/dps
+  hal::host::reset();
+  hal::host::fakeSpi = true;
+  auto& r = hal::host::spiRegs;
+  r[0x00] = 0x24;
+  hal::host::spiOnWrite = [](uint8_t reg, uint8_t v) {
+    hal::host::spiRegs[reg] = v;
+    if (reg == 0x59 && v == 0x01) hal::host::spiRegs[0x21] = 0x01;  // INTERNAL_STATUS: initialised
+  };
+  put16le(r, 0x0C, 0); put16le(r, 0x0E, 0); put16le(r, 0x10, 2048);   // accel Z +1 g
+  put16le(r, 0x12, 1638); put16le(r, 0x14, 0); put16le(r, 0x16, -3277);  // gyro X 100 dps, Z -200 dps
+  ImuDriver* imu = probeImu(1000);
+  bool up = imu && !strcmp(imu->name(), "BMI270");
+  const auto& raw = hal::host::spiRaw;
+  CHECK(up && raw.size() == 329 && raw[0] == 0x5E && raw[1] == 0xC8 && raw[328] == 0x6F && r[0x7D] == 0x0E &&
+            r[0x42] == 0xCD && r[0x43] == 0x08 && r[0x41] == 0x03,
+        "BMI270: 328-byte config uploaded in one burst, gyro 3.2 kHz OSR4 / 2000 dps, accel 16 g, powered");
+  CHECK(imu && imu->read(g, a) && fabsf(a.z + GRAVITY) < 0.01f && fabsf(g.x * RAD2DEG - 100.0f) < 0.05f &&
+            fabsf(g.z * RAD2DEG - 200.0f) < 0.05f,
+        "BMI270 data: accel then gyro, scaled, FRD");
+  r[0x21] = 0;
+  hal::host::spiOnWrite = nullptr;
+  CHECK(!probeImu(1000, IMU_BMI270), "BMI270: config not accepted (INTERNAL_STATUS) -> not used");
+
+  // ---- BMI160: gyro first, power modes checked
+  hal::host::reset();
+  hal::host::fakeSpi = true;
+  r[0x00] = 0xD1;
+  hal::host::spiOnWrite = [](uint8_t reg, uint8_t v) {
+    hal::host::spiRegs[reg] = v;
+    if (reg == 0x7E && v == 0x15) hal::host::spiRegs[0x03] = 0x14;  // PMU_STATUS: acc + gyro normal
+  };
+  put16le(r, 0x0C, 164); put16le(r, 0x0E, 0); put16le(r, 0x10, 0);
+  put16le(r, 0x12, 0); put16le(r, 0x14, -2048); put16le(r, 0x16, 0);
+  imu = probeImu(2000, IMU_BMI160);
+  CHECK(imu && !strcmp(imu->name(), "BMI160") && r[0x42] == 0x1D && r[0x41] == 0x0C && imu->read(g, a) &&
+            fabsf(g.x * RAD2DEG - 10.0f) < 0.01f && fabsf(a.y - GRAVITY) < 0.01f,
+        "BMI160: 3.2 kHz OSR2 at a 2 kHz loop, 16 g, gyro then accel, FRD");
+
+  // ---- LSM6DSV16X / 32X: reset handshake, full scales, variant from CTRL8
+  for (int v32 = 0; v32 < 2; v32++) {
+    hal::host::reset();
+    hal::host::fakeSpi = true;
+    r[0x0F] = 0x70;
+    static int variant;
+    variant = v32;
+    hal::host::spiOnWrite = [](uint8_t reg, uint8_t v) {
+      if (reg == 0x12 && (v & 0x01)) {  // SW_RESET: done at once, BDU back to 1, CTRL8 variant bit
+        hal::host::spiRegs[0x12] = 0x40;
+        hal::host::spiRegs[0x17] = variant ? 0x04 : 0x00;
+        return;
+      }
+      hal::host::spiRegs[reg] = v;
+    };
+    put16le(r, 0x22, 1000); put16le(r, 0x24, 0); put16le(r, 0x26, 0);
+    put16le(r, 0x28, 0); put16le(r, 0x2A, 0); put16le(r, 0x2C, 2049);
+    imu = probeImu(1000);
+    bool ok = imu && !strcmp(imu->name(), v32 ? "LSM6DSV32X" : "LSM6DSV16X") && r[0x15] == (v32 ? 0x0C : 0x04) &&
+              r[0x17] == (v32 ? 0x07 : 0x03) && r[0x11] == 0x0C && r[0x10] == 0x09 && r[0x12] == 0x44 && imu->read(g, a);
+    float k = v32 ? 2.0f : 1.0f;
+    CHECK(ok && fabsf(g.x * RAD2DEG - 70.0f * k) < 0.01f && fabsf(a.z + 1.0f * k * GRAVITY) < 0.02f,
+          v32 ? "LSM6DSV32X: 4000 dps / 32 g, double scale" : "LSM6DSV16X: reset, 2000 dps / 16 g, 7.68 kHz + LPF1, data");
+  }
+
+  // ---- ICM-426xx variants: FS_SEL and scale
+  hal::host::reset();
+  hal::host::fakeSpi = true;
+  r[0x75] = 0x44;
+  imu = probeImu(1000);
+  CHECK(imu && !strcmp(imu->name(), "ICM-42686-P") && r[0x4F] == 0x26 && r[0x50] == 0x26,
+        "ICM-42686-P: FS_SEL 1 = 2000 dps / 16 g");
+  hal::host::reset();
+  hal::host::fakeSpi = true;
+  r[0x75] = 0x56;
+  putBe16(r, 0x1F, 1024);  // accel X at 32 g scale = 1 g
+  putBe16(r, 0x25, 82);    // gyro X at 4000 dps scale = 10 dps
+  imu = probeImu(1000);
+  CHECK(imu && !strcmp(imu->name(), "IIM-42653") && r[0x4F] == 0x06 && imu->read(g, a) && fabsf(a.x - GRAVITY) < 0.02f &&
+            fabsf(g.x * RAD2DEG - 10.0f) < 0.05f,
+        "IIM-42653: native 4000 dps / 32 g, scaled");
+  hal::host::reset();
+  hal::host::fakeSpi = true;
+  r[0x75] = 0x6F;
+  imu = probeImu(1000);
+  CHECK(imu && !strcmp(imu->name(), "IIM-42652") && r[0x4F] == 0x06, "IIM-42652 = ICM-42688-P settings");
+  // ---- MPU family: ICM-20601 high-range codes
+  hal::host::reset();
+  hal::host::fakeSpi = true;
+  r[0x75] = 0xAC;
+  imu = probeImu(1000);
+  CHECK(imu && !strcmp(imu->name(), "ICM-20601") && r[0x1B] == 0x10 && r[0x1C] == 0x10, "ICM-20601: FS code 2 = 2000 dps / 16 g");
+  r[0x75] = 0xAF;
+  imu = probeImu(1000, IMU_MPU);
+  CHECK(imu && !strcmp(imu->name(), "ICM-20608-G") && r[0x1B] == 0x18, "ICM-20608-G in the MPU family");
+  // forced family: another chip is not taken
+  r[0x75] = 0x47;
+  CHECK(!probeImu(1000, IMU_BMI270) && !probeImu(1000, IMU_LSM6) && probeImu(1000, IMU_ICM426),
+        "imu_hw: a forced family only takes its own chips");
+
+  // ---- barometers
+  hal::host::reset();
+  {  // BMP581
+    auto& b = hal::host::i2cRegs[0x47];
+    b[0x01] = 0x50;
+    b[0x28] = 0x02;
+    b[0x1D] = 0x00; b[0x1E] = 0x00; b[0x1F] = 0x19;   // 25 degC
+    b[0x20] = 0x40; b[0x21] = 0xF3; b[0x22] = 0x62;   // 101325 Pa
+    BaroDriver* br = probeBaro();
+    float pa = 0, t = 0;
+    auto& w = hal::host::i2cWrites[0x47];
+    CHECK(br && !strcmp(br->name(), "BMP581") && w[0x36] == 0x58 && w[0x37] == 0xBD && br->update(pa, t) &&
+              fabsf(pa - 101325.0f) < 0.1f && fabsf(t - 25.0f) < 0.01f,
+          "BMP581: x8 / x1 at 50 Hz normal mode, compensated output scaled");
+  }
+  hal::host::reset();
+  {  // LPS22HB, LPS22DF
+    auto& b = hal::host::i2cRegs[0x5D];
+    b[0x0F] = 0xB1;
+    b[0x28] = 0x00; b[0x29] = 0x54; b[0x2A] = 0x3F; b[0x2B] = 0xC4; b[0x2C] = 0x09;
+    BaroDriver* br = probeBaro(BARO_LPS22);
+    float pa = 0, t = 0;
+    CHECK(br && !strcmp(br->name(), "LPS22HB") && hal::host::i2cWrites[0x5D][0x10] == 0x4A && br->update(pa, t) &&
+              fabsf(pa - 101325.0f) < 0.5f && fabsf(t - 25.0f) < 0.01f,
+          "LPS22HB: 50 Hz + low-pass + BDU, 4096 LSB/hPa");
+    b[0x0F] = 0xB4;
+    br = probeBaro();
+    CHECK(br && !strcmp(br->name(), "LPS22DF") && hal::host::i2cWrites[0x5D][0x10] == 0x2A &&
+              hal::host::i2cWrites[0x5D][0x11] == 0x18,
+          "LPS22DF: its own control map (ODR 50 Hz + AVG 16, LPF + BDU)");
+  }
+  hal::host::reset();
+  {  // BMP180 (datasheet calibration; oversampling 2)
+    auto& b = hal::host::i2cRegs[0x77];
+    b[0xD0] = 0x55;
+    const int cal[11] = {408, -72, -14383, 32741, 32757, 23153, 6190, 4, -32768, -8711, 2868};
+    for (int i = 0; i < 11; i++) putBe16(b, (uint8_t)(0xAA + 2 * i), cal[i]);
+    putBe16(b, 0xF6, 27898);  // UT
+    BaroDriver* br = probeBaro();
+    float pa = 0, t = 0;
+    bool first = br && !br->update(pa, t) && hal::host::i2cWrites[0x77][0xF4] == 0xB4;  // pressure started, oss 2
+    b[0xF6] = 0x5D; b[0xF7] = 0x23; b[0xF8] = 0x00;  // UP 95372 << 6 = 0x5D2300
+    CHECK(first && !strcmp(br->name(), "BMP085/BMP180") && br->update(pa, t) && fabsf(pa - 69963.0f) < 0.5f &&
+              fabsf(t - 15.0f) < 0.01f && hal::host::i2cWrites[0x77][0xF4] == 0x2E,
+          "BMP085 / BMP180: temperature / pressure alternate, datasheet compensation");
+  }
+  // MS5611 / MS5607: datasheet examples, told apart in AUTO
+  for (int part = 0; part < 2; part++) {
+    hal::host::reset();
+    auto& b = hal::host::i2cRegs[0x77];
+    const int c11[7] = {0, 40127, 36924, 23317, 23282, 33464, 28312}, c07[7] = {0, 46372, 43981, 29059, 27842, 31553, 28165};
+    const int* c = part ? c07 : c11;
+    static uint32_t D1, D2;
+    D1 = part ? 6465444 : 9085466;
+    D2 = part ? 8077636 : 8569150;
+    for (int i = 0; i < 7; i++) putBe16(b, (uint8_t)(0xA0 + 2 * i), c[i]);
+    hal::host::i2cOnCommand = [](uint8_t addr, uint8_t cmd) {
+      auto& m = hal::host::i2cRegs[addr];
+      uint32_t v = cmd == 0x48 ? D1 : cmd == 0x58 ? D2 : 0;
+      m[0x00] = (uint8_t)(v >> 16); m[0x01] = (uint8_t)(v >> 8); m[0x02] = (uint8_t)v;
+    };
+    BaroDriver* br = nullptr;
+    for (int crc = 0; crc < 16 && !br; crc++) {  // find the PROM CRC nibble the driver accepts
+      putBe16(b, 0xAE, 0x0500 | crc);
+      br = probeBaro();
+    }
+    float pa = 0, t = 0;
+    bool ok = br && !strcmp(br->name(), part ? "MS5607" : "MS5611");
+    br->update(pa, t);  // temperature result, pressure conversion started
+    ok = ok && br->update(pa, t) && fabsf(pa - (part ? 110002.0f : 100009.0f)) < 1.0f && fabsf(t - (part ? 20.0f : 20.07f)) < 0.01f;
+    CHECK(ok, part ? "MS5607: recognised by AUTO (reads half with the MS5611 formula), datasheet example" :
+                     "MS5611: datasheet example (P 100009 Pa, 20.07 degC)");
+    if (part) {
+      BaroDriver* forced = probeBaro(BARO_MS5611);
+      forced->update(pa, t);
+      forced->update(pa, t);
+      CHECK(!strcmp(forced->name(), "MS5611") && fabsf(pa - 55001.0f) < 1.0f, "baro_hw MS5611 forced: formula as asked");
+    }
+  }
+  // DPS310 vs a BMP388 counter at 0x0D (SENSORTIME_1)
+  hal::host::reset();
+  {
+    auto& b = hal::host::i2cRegs[0x77];
+    b[0x00] = 0x50;  // BMP388 chip id
+    b[0x0D] = 0x0F;
+    hal::host::i2cOnRead = [](uint8_t addr, uint8_t reg) { if (reg == 0x0D) hal::host::i2cRegs[addr][0x0D]++; };
+    BaroDriver* br = probeBaro();
+    CHECK(br && !strcmp(br->name(), "BMP388"), "BMP388 not mistaken for a DPS310 when its time counter reads 0x10");
+    hal::host::i2cOnRead = nullptr;
+    b.clear();
+    b[0x0D] = 0x11;
+    b[0x08] = 0xC0;
+    br = probeBaro();
+    CHECK(br && !strcmp(br->name(), "SPL07-003"), "SPL07-003 (id 0x11) detected");
+    CHECK(!probeBaro(BARO_NONE) && !probeBaro(BARO_BMP280), "baro_hw: none / another family -> no barometer");
+  }
+
+  // ---- compasses: detection, scale, axes (left-handed chips get one axis turned)
+  hal::host::reset();
+  {
+    auto& m = hal::host::i2cRegs[0x1E];
+    m[0x4F] = 0x40;
+    put16le(m, 0x68, 1000); put16le(m, 0x6A, -500); put16le(m, 0x6C, 2000);
+    MagDriver* md = probeMag();
+    CHECK(md && !strcmp(md->name(), "LIS2MDL") && hal::host::i2cWrites[0x1E][0x60] == 0x8C && md->read(f) &&
+              near3(f, 1.5f, 0.75f, 3.0f, 1e-4f),
+          "LIS2MDL / IIS2MDC: 100 Hz + temperature compensation, 1.5 mG/LSB, left-handed -> (x, -y, z)");
+  }
+  hal::host::reset();
+  {
+    auto& m = hal::host::i2cRegs[0x0E];
+    m[0x00] = 0x10;
+    put16le(m, 0x03, 100); put16le(m, 0x05, 200); put16le(m, 0x07, 300);
+    MagDriver* md = probeMag(MAG_IST8310);
+    CHECK(md && md->read(f) && near3(f, 0.3f, -0.6f, 0.9f, 1e-4f), "IST8310: left-handed chip -> (x, -y, z) (was mirrored)");
+  }
+  hal::host::reset();
+  {
+    auto& m = hal::host::i2cRegs[0x0C];
+    m[0x00] = 0x08;
+    put16le(m, 0x11, 660); put16le(m, 0x13, 0); put16le(m, 0x15, -660);
+    MagDriver* md = probeMag();
+    CHECK(md && !strcmp(md->name(), "IST8308") && hal::host::i2cWrites[0x0C][0x31] == 0x08 && md->read(f) &&
+              near3(f, 1.0f, 0.0f, -1.0f, 1e-3f),
+          "IST8308: continuous 100 Hz, 6.6 LSB/uT, left-handed -> (x, -y, z)");
+  }
+  hal::host::reset();
+  {
+    auto& m = hal::host::i2cRegs[0x30];
+    m[0x2F] = 0x30;
+    putBe16(m, 0x00, 32768 + 4096); putBe16(m, 0x02, 32768 - 2048); putBe16(m, 0x04, 32768);
+    MagDriver* md = probeMag();
+    CHECK(md && !strcmp(md->name(), "MMC5983MA") && hal::host::i2cWrites[0x30][0x0B] == 0xBD && md->read(f) &&
+              near3(f, 1.0f, 0.5f, 0.0f, 1e-4f),
+          "MMC5983MA: continuous 100 Hz with periodic set, offset binary 4096 counts/G");
+  }
+  hal::host::reset();
+  {
+    auto& m = hal::host::i2cRegs[0x21];
+    m[0x36] = 0x22;
+    auto put24 = [&](uint8_t reg, int32_t v) { m[reg] = (uint8_t)(v >> 16); m[(uint8_t)(reg + 1)] = (uint8_t)(v >> 8); m[(uint8_t)(reg + 2)] = (uint8_t)v; };
+    put24(0x24, 7500); put24(0x27, -3750); put24(0x2A, 750);
+    MagDriver* md = probeMag();
+    auto& w = hal::host::i2cWrites[0x21];
+    CHECK(md && !strcmp(md->name(), "RM3100") && w[0x05] == 0xC8 && w[0x09] == 0xC8 && w[0x01] == 0x71 && md->read(f) &&
+              near3(f, 1.0f, 0.5f, -0.1f, 1e-4f),
+          "RM3100 at 0x21: cycle count 200, 24-bit signed, 75 LSB/uT");
+    CHECK(!probeMag(MAG_NONE) && !probeMag(MAG_QMC5883L), "mag_hw: none / another family -> no compass");
+  }
+  // every address a driver uses is in the late-detection lists
+  const uint8_t baroNeed[] = {0x76, 0x77, 0x46, 0x47, 0x5C, 0x5D}, magNeed[] = {0x0D, 0x2C, 0x1E, 0x1C, 0x0E, 0x0C, 0x30, 0x20, 0x23};
+  bool all = true;
+  for (uint8_t x : baroNeed) all &= memchr(kBaroAddr, x, kBaroAddrCount) != nullptr;
+  for (uint8_t x : magNeed) all &= memchr(kMagAddr, x, kMagAddrCount) != nullptr;
+  CHECK(all, "late baro / compass detection pings every driver address");
+  hal::host::reset();
+}
+
 int main(int argc, char** argv) {
   if (argc == 3 && !strcmp(argv[1], "web-dump")) return webDump(argv[2]);
   if (argc == 2 && !strcmp(argv[1], "crsf-msp")) return crsfMspServe();
@@ -3048,6 +3325,7 @@ int main(int argc, char** argv) {
   testSdCard();
   testEeAb();
   testRadioLink();
+  testSensorChips();
   {  // RPM samples: a lone glitch is held back, a real change goes through one sample later, loss at once
     fc::RpmGate g;
     float a = g.update(200), b = g.update(205), c = g.update(900), d = g.update(210), e = g.update(420), f = g.update(430);

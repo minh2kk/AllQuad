@@ -8,7 +8,7 @@ namespace fc {
 // Version history: 16 = VTX, LED strip; 17 = bidirectional DShot, EKF, autotune steps, launch control,
 // RTH sanity check, vibration warning, custom VTX table (appended). New fields are ONLY appended before `crc`:
 // configMigrate() then keeps every setting of an older (shorter) stored config.
-constexpr uint16_t CONFIG_VERSION = 35;
+constexpr uint16_t CONFIG_VERSION = 36;
 
 // fastest flight loop the target sustains (platformio.ini: the H743 runs 3.2-4 kHz)
 #ifndef AQ_LOOP_HZ_MAX
@@ -359,6 +359,10 @@ struct Config {
   uint8_t rx_radio;         // 0 off (serial receiver), 1 SX1278 LoRa 433 MHz, 2 nRF24L01+ 2.4 GHz
   uint8_t radio_id;         // link id: must match the transmitter (0-255; nRF24 also moves the channel)
   uint8_t radio_power;      // telemetry transmit power of the SX1278 (dBm, 2-17; the nRF24 always sends 0 dBm)
+  // ---- v36: sensor chip choice (src/sensors/sensors.h ImuHw / BaroHw / MagHw), 0 = auto-detect ----
+  uint8_t imu_hw;           // IMU family (a missing one falls back to auto: never no IMU)
+  uint8_t baro_hw;          // barometer: 0 auto, 1 none, 2.. one family
+  uint8_t mag_hw;           // compass: 0 auto, 1 none, 2.. one family
 
   uint32_t crc;
 };

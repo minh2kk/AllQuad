@@ -304,6 +304,8 @@ details.pgroup[open] summary { border-bottom: 1px solid var(--grid); }
 .tile.ok { --tc: var(--pitch); } .tile.warn { --tc: var(--amber); } .tile.bad { --tc: var(--danger); } .tile.idle { --tc: var(--rule); }
 .tile.bad .v { color: var(--danger); }
 .calrow .btn { white-space: nowrap; min-width: 128px !important; }
+.hwsel { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.hwsel label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
 .slgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 0 28px; }
 .slgrid .prow { border-bottom: 1px solid var(--grid); }
 input[type=range] { accent-color: var(--acc); }
@@ -2042,6 +2044,9 @@ const HINT = {
   dr_time_s: "Mất GPS: giữ vị trí bằng mô hình cản gió (EKF) trong bấy nhiêu giây, 0 tắt",
   mag_learn: "Tự học độ lệch la bàn khi bay: cần GPS và vài vòng quay, lưu khi hạ cánh",
   rx_radio: "Radio gắn trên FC: SX1278 / nRF24 cho tay TX trong thư mục TX, chỉ H743",
+  imu_hw: "Loại IMU: tự động hoặc một dòng chip, chọn sai thì vẫn tự tìm chip khác",
+  baro_hw: "Loại baro: tự động, không dùng, hoặc một dòng chip",
+  mag_hw: "Loại compass: tự động, không dùng, hoặc một dòng chip",
   radio_id: "Mã liên kết radio: phải trùng LINK_ID của tay TX",
   radio_power: "Công suất phát telemetry SX1278: dBm, 10 dBm = 10 mW",
   baro_dyn: "Sửa baro theo tốc độ ngang: m trên (m/s)², 0 tắt; dương khi baro đọc thấp lúc bay nhanh",
@@ -2073,6 +2078,9 @@ const ENUMS = {
   fs_action: ["Tắt motor", "Hạ cánh", "Bay về (RTH)", "SmartRTL"],
   bat_smart_rth: ["Tắt", "Chỉ cảnh báo", "Cảnh báo + bay về"], headfree_type: ["Hướng lúc arm", "Khoá theo nhà"], bat_fs_action: ["Chỉ cảnh báo", "Hạ cánh", "Bay về (RTH)", "SmartRTL"],
   pid_profile: ["Profile 1", "Profile 2", "Profile 3"], motor_protocol: ["PWM", "OneShot125", "DShot300", "DShot600"],
+  imu_hw: ["Tự động", "MPU6000 / 6500 / 9250, ICM-206xx", "ICM-426xx / IIM-4265x", "ICM-456xx", "BMI088", "BMI160", "BMI270", "LSM6DSx / ISM330", "LSM6DSV16X / 32X", "MPU6050 (I2C)"],
+  baro_hw: ["Tự động", "Không dùng", "BMP280 / BME280", "BMP388 / BMP390", "BMP581 / BMP585", "DPS310 / SPL06 / SPL07", "MS5611", "MS5607", "BMP085 / BMP180", "LPS22HB / HH / DF"],
+  mag_hw: ["Tự động", "Không dùng", "QMC5883L", "QMC5883P", "HMC5883L / HMC5983", "IST8310", "IST8308", "LIS3MDL", "LIS2MDL / IIS2MDC", "MMC5983MA", "RM3100"],
   rx_protocol: ["CRSF / ELRS", "SBUS", "iBUS"], rx_radio: ["Tắt (receiver UART)", "SX1278 LoRa 433 MHz", "nRF24L01+ 2.4 GHz"], osd_backend: ["Tắt", "MAX7456 (analog)", "MSP DisplayPort (digital)"],
   dyn_notch_count: ["Tắt", "1 notch", "2 notch"],
   osd_canvas: ["Tự động", "SD 30×16", "HD 50×18 (HDZero)", "HD 53×20 (DJI, Walksnail)", "HD 60×22"], osd_font: ["Icon Betaflight", "Chỉ chữ"],

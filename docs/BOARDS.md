@@ -177,6 +177,29 @@ GLONASS tắt (thêm nó là 4 hệ, chỉ 4 Hz). M8 / M9 giữ cấu hình 10 H
 | 2 flash trong chip | ESP32 (640 kB), H743 (896 kB) | xoá nền khi disarm |
 | 3 thẻ SD | ESP32 (SPI / SDMMC theo board), H743 (SDMMC) | gyro tần số cao (`bb_gyro_s`) chỉ ghi ở đây |
 
+### Cảm biến (`imu_hw`, `baro_hw`, `mag_hw`, cấu hình v36)
+Mặc định tự nhận như trước. Chọn một dòng chip khi bị nhận nhầm hoặc để bỏ baro / compass. Driver giống
+nhau trên mọi board (đã đo: thêm khoảng 16.5 kB flash, file driver biên dịch -Os; F411 / F722 còn khoảng 26 kB trong 384 kB). Mỗi loại cảm
+biến chỉ chiếm RAM của đúng một driver (driver được dựng thử lần lượt trong một vùng nhớ chung): RAM tĩnh còn
+giảm khoảng 0.3 kB so với trước.
+
+| Cảm biến | Board | Giới hạn / ghi chú |
+|---|---|---|
+| IMU SPI (mọi dòng) | board có chân IMU CS | đọc ID trước, chỉ reset / cấu hình khi đúng chip: chip vắng chỉ tốn 1 lần đọc lúc khởi động |
+| BMI088 | board có chân IMU2 CS (DevEBox H743 PE15, F411 PB12, F722 PC4, ESP32-S3, ESP32-P4) | accel nằm trên IMU2 CS; khi đó không có IMU thứ hai (`imu_dual`) |
+| `imu_sync 1` (ngắt data-ready) | board có chân IMU INT | chỉ ICM-456xx / ICM-426xx; chip khác chạy theo timer như cũ |
+| BMI160 / BMI270 | – | gyro 3.2 kHz, lọc trong chip OSR4 (vòng 1 kHz) / OSR2 (vòng ≥ 2 kHz) như Betaflight. BMI270 nạp cấu hình 328 byte của Bosch (BSD-3) mỗi lần khởi động |
+| LSM6DSV16X / 32X | – | gyro 7.68 kHz + LPF1 ~280 Hz, accel 960 Hz; bản 32X tự nhận (dải gấp đôi) |
+| ICM-42686-P / IIM-42653 | – | 42686 chạy 2000 °/s / 16 g; IIM-42653 chạy dải gốc 4000 °/s / 32 g |
+| `imu_hw` chọn sai / chip hỏng | – | không bao giờ bay thiếu IMU: firmware tìm mọi loại và báo "imu_hw: chosen IMU not found" |
+| Baro, compass | I2C (mọi board) | không hỗ trợ baro / compass SPI. Chọn "không dùng" thì không dò lại sau khi khởi động; chọn một loại mà không thấy thì báo và vẫn dò lại mỗi 2 s khi disarm |
+| MS5611 / MS5607 | – | cùng ID: chế độ tự động đo một lần lúc khởi động (MS5607 đọc bằng công thức MS5611 ra một nửa áp suất). Bãi bay trên 4400 m với MS5611: chọn `baro_hw` MS5611 |
+| DPS310 / BMP388 | – | DPS310 được đọc ID hai lần cách 12 ms: thanh ghi đó trên BMP388 là bộ đếm thời gian, có lúc trùng 0x10 |
+| IST8310 | – | **sửa chiều trục**: chip có hệ trục tay trái, bản cũ bị soi gương (hướng compass sai dù đã chỉnh `mag_align`). Dùng IST8310 thì hiệu chuẩn compass lại và kiểm tra `mag_align` |
+| IST8308, LIS2MDL / IIS2MDC | – | cũng là chip tay trái, đã đổi một trục như ArduPilot. Chiều lắp khác thì chỉnh `mag_align` |
+| MMC5983MA | – | chế độ liên tục 100 Hz với set / reset tự động của chip; độ lệch cầu đo cố định nằm trong hiệu chuẩn compass |
+| RM3100 | – | địa chỉ 0x20–0x23, cycle count 200 (~50 Hz cả 3 trục) |
+
 ### Radio gắn trên FC cho tay TX riêng (`rx_radio`, cấu hình v35)
 | Cấu hình | Board | Giới hạn / ghi chú |
 |---|---|---|

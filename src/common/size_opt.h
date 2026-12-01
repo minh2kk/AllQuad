@@ -6,3 +6,9 @@
 #if defined(AQ_SIZE_OPT) && defined(__GNUC__) && !defined(__clang__)
 #pragma GCC optimize("Os")
 #endif
+
+// Sensor driver files: start-up code and a few register reads per sample; -Os on every target (the
+// F411 / F722 have 384 kB for the firmware). Include instead of the above, first in the file.
+#if defined(AQ_SENSOR_SIZE_OPT) && defined(__GNUC__) && !defined(__clang__)
+#pragma GCC optimize("Os")
+#endif

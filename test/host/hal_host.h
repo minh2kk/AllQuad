@@ -27,6 +27,9 @@ extern std::function<void(uint8_t reg, uint8_t val)> spiOnWrite;
 extern std::map<uint8_t, std::map<uint8_t, uint8_t>> i2cRegs;  // addr -> registers
 extern std::map<uint8_t, std::map<uint8_t, uint8_t>> i2cWrites;  // last value written
 extern bool fakeSpi;
+extern std::vector<uint8_t> spiRaw;  // last chip-select burst written with spiWriteRaw (IMU)
+extern std::function<void(uint8_t addr, uint8_t cmd)> i2cOnCommand;  // command-only chips (MS5611)
+extern std::function<void(uint8_t addr, uint8_t reg)> i2cOnRead;     // before a register read (counters)
 // radio chip on SpiDev::RADIO (rx_radio driver tests): full-duplex transfer; empty = no chip
 extern std::function<void(const uint8_t* tx, uint8_t* rx, size_t n)> radioSpi;
 extern bool radioCe;  // SX127x RESET / nRF24 CE level

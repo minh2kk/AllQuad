@@ -1644,5 +1644,20 @@
 "Tắt (receiver UART)": "Off (UART receiver)",
 "phải trùng LINK_ID của tay TX": "must match LINK_ID of the transmitter",
 "Radio trên FC (tay TX riêng)": "Radio on the FC (own transmitter)",
-"SX1278 hoặc nRF24L01+ cắm vào SPI1 của H743 (PA4-PA7, PE4). Tay TX: thư mục TX trong mã nguồn.": "SX1278 or nRF24L01+ on SPI1 of the H743 (PA4-PA7, PE4). Transmitter: the TX folder in the source."
+"SX1278 hoặc nRF24L01+ cắm vào SPI1 của H743 (PA4-PA7, PE4). Tay TX: thư mục TX trong mã nguồn.": "SX1278 or nRF24L01+ on SPI1 of the H743 (PA4-PA7, PE4). Transmitter: the TX folder in the source.",
+"Loại IMU": "IMU type",
+"Loại IMU: tự động hoặc một dòng chip, chọn sai thì vẫn tự tìm chip khác": "IMU type: auto or one chip family, a wrong choice still finds the chip that is there",
+"Loại baro": "Barometer type",
+"Loại baro: tự động, không dùng, hoặc một dòng chip": "Barometer type: auto, none, or one chip family",
+"Loại compass": "Compass type",
+"Loại compass: tự động, không dùng, hoặc một dòng chip": "Compass type: auto, none, or one chip family",
+"tự động hoặc một dòng chip, chọn sai thì vẫn tự tìm chip khác": "auto or one chip family, a wrong choice still finds the chip that is there",
+"tự động, không dùng, hoặc một dòng chip": "auto, none, or one chip family",
+"· SX1278 / nRF24 cho tay TX trong thư mục TX, chỉ H743": "· SX1278 / nRF24 for the transmitter in the TX folder, H743 only",
+"· phải trùng LINK_ID của tay TX": "· must match LINK_ID of the transmitter",
+"· tự động hoặc một dòng chip, chọn sai thì vẫn tự tìm chip khác": "· auto or one chip family, a wrong choice still finds the chip that is there",
+"· tự động, không dùng, hoặc một dòng chip": "· auto, none, or one chip family",
+"Loại chip cảm biến": "Sensor chips",
+"Tự động: firmware thử mọi chip. Chọn một loại khi nó bị nhận nhầm (MS5607 / MS5611 cùng ID) hoặc để bỏ baro / compass. Có tác dụng sau khi Lưu và khởi động lại; IMU chọn sai vẫn tự tìm chip khác.": "Auto: the firmware tries every chip. Pick one family when a chip is mistaken for another (MS5607 / MS5611 share an ID) or to leave the barometer / compass out. Takes effect after Save and a restart; a wrong IMU choice still finds the chip that is there.",
+"MPU6000 / 6500 / 9250, ICM-206xx": "MPU6000 / 6500 / 9250, ICM-206xx"
 }

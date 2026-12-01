@@ -426,25 +426,25 @@ void sensorsTask(void*) {
   // when something answers. A bus that times out instead (lines held low, no pull-ups) would block this
   // task: then the search backs off to every 30 s so the USB / web link keeps running.
   static uint32_t lastProbeMs = 0, probeEveryMs = 2000;
-  if ((!drv_.baro || !drv_.mag) && !bus::status.get().armed && now - lastProbeMs >= probeEveryMs) {
+  const bool wantBaro = !drv_.baro && c.baro_hw != drv::BARO_NONE, wantMag = !drv_.mag && c.mag_hw != drv::MAG_NONE;
+  if ((wantBaro || wantMag) && !bus::status.get().armed && now - lastProbeMs >= probeEveryMs) {
     lastProbeMs = now;
-    static const uint8_t baroAddr[] = {0x76, 0x77}, magAddr[] = {0x0D, 0x2C, 0x1E, 0x0E, 0x0C};
     uint32_t t0 = hal::millis();
     bool baroSeen = false, magSeen = false;
-    if (!drv_.baro)
-      for (uint8_t a : baroAddr) baroSeen |= hal::i2cProbe(a);
-    if (!drv_.mag)
-      for (uint8_t a : magAddr) magSeen |= hal::i2cProbe(a);
+    if (wantBaro)
+      for (uint8_t i = 0; i < drv::kBaroAddrCount && !baroSeen; i++) baroSeen = hal::i2cProbe(drv::kBaroAddr[i]);
+    if (wantMag)
+      for (uint8_t i = 0; i < drv::kMagAddrCount && !magSeen; i++) magSeen = hal::i2cProbe(drv::kMagAddr[i]);
     bool stuck = hal::millis() - t0 > 20;
     if (stuck && probeEveryMs < 30000) bus::postMessage("I2C bus not responding: check SDA / SCL / pull-ups / power");
     probeEveryMs = stuck ? 30000 : 2000;
-    if (!stuck && baroSeen && (drv_.baro = drv::probeBaro())) {
+    if (!stuck && baroSeen && (drv_.baro = drv::probeBaro(c.baro_hw))) {
       sysInfo.baro = drv_.baro->name();
       refCount = 0;
       refSum = 0;
       bus::postMessage("Barometer found");
     }
-    if (!stuck && magSeen && (drv_.mag = drv::probeMag())) {
+    if (!stuck && magSeen && (drv_.mag = drv::probeMag(c.mag_hw))) {
       sysInfo.mag = drv_.mag->name();
       bus::postMessage("Compass found");
     }
@@ -1091,18 +1091,27 @@ void firmwareSetup() {
   hal::delayMs(300);
   loadConfig();
   Drivers d;
-  d.imu = drv::probeImu(bus::config.loop_hz);
-  d.imu2 = bus::config.imu_dual ? drv::probeImu2(bus::config.loop_hz, d.imu) : nullptr;
-  d.baro = drv::probeBaro();
-  d.mag = drv::probeMag();
-  if (!d.baro || !d.mag) {  // weak pull-ups / long wires: try the bus again at 100 kHz
+  const Config& c = bus::config;
+  d.imu = drv::probeImu(c.loop_hz, c.imu_hw);
+  if (!d.imu && c.imu_hw != drv::IMU_AUTO) {  // the chosen type is not there: never fly blind, look for any
+    d.imu = drv::probeImu(c.loop_hz, drv::IMU_AUTO);
+    bus::postMessage(d.imu ? "imu_hw: chosen IMU not found, auto-detected another" : "imu_hw: chosen IMU not found");
+  }
+  d.imu2 = c.imu_dual ? drv::probeImu2(c.loop_hz, d.imu) : nullptr;
+  const bool wantBaro = c.baro_hw != drv::BARO_NONE, wantMag = c.mag_hw != drv::MAG_NONE;
+  d.baro = wantBaro ? drv::probeBaro(c.baro_hw) : nullptr;
+  d.mag = wantMag ? drv::probeMag(c.mag_hw) : nullptr;
+  if ((wantBaro && !d.baro) || (wantMag && !d.mag)) {  // weak pull-ups / long wires: try the bus again at 100 kHz
     int before = (d.baro != nullptr) + (d.mag != nullptr);
     hal::i2cSetClock(100000);
-    if (!d.baro) d.baro = drv::probeBaro();
-    if (!d.mag) d.mag = drv::probeMag();
+    if (wantBaro && !d.baro) d.baro = drv::probeBaro(c.baro_hw);
+    if (wantMag && !d.mag) d.mag = drv::probeMag(c.mag_hw);
     if ((d.baro != nullptr) + (d.mag != nullptr) > before) bus::postMessage("I2C runs at 100 kHz: check the pull-ups");
     else hal::i2cSetClock(400000);  // nothing more at the slow speed either
   }
+  // a chosen type that is not there - still looked for later (late detection)
+  if (wantBaro && !d.baro && c.baro_hw != drv::BARO_AUTO) bus::postMessage("baro_hw: chosen barometer not found");
+  if (wantMag && !d.mag && c.mag_hw != drv::MAG_AUTO) bus::postMessage("mag_hw: chosen compass not found");
   start(d, true);
   os::startScheduler();  // STM32: never returns
 }

@@ -88,6 +88,11 @@ static void v34Defaults(Config& c) {
   c.dr_time_s = 30;
   c.mag_learn = 1;
 }
+static void v36Defaults(Config& c) {
+  c.imu_hw = 0;  // auto-detect everything, as before
+  c.baro_hw = 0;
+  c.mag_hw = 0;
+}
 static void v35Defaults(Config& c) {
   c.rx_radio = 0;
   c.radio_id = 0;
@@ -350,6 +355,7 @@ void configDefaults(Config& c) {
   v33Defaults(c);
   v34Defaults(c);
   v35Defaults(c);
+  v36Defaults(c);
   configSeal(c);
 }
 
@@ -386,6 +392,7 @@ bool configMigrate(Config& c) {
   if (c.version < 33) v33Defaults(d);
   if (c.version < 34) v34Defaults(d);
   if (c.version < 35) v35Defaults(d);
+  if (c.version < 36) v36Defaults(d);
   configSeal(d);
   c = d;
   return true;

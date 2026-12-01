@@ -1,6 +1,6 @@
 # Bảng tham số AllQuad (cấu hình v25)
 
-Tạo tự động bằng `node tools/gen_params_doc.js` từ firmware (giới hạn, mặc định) và trang cấu hình (mô tả). 398 tham số. Đổi bằng trang cấu hình (tab Tham số, hoặc thẻ của từng tab), CLI `set <tên> <giá trị>` rồi `save`, MAVLink (QGroundControl / Mission Planner) hoặc MSP. Cột "KĐL" = cần khởi động lại sau khi lưu.
+Tạo tự động bằng `node tools/gen_params_doc.js` từ firmware (giới hạn, mặc định) và trang cấu hình (mô tả). 401 tham số. Đổi bằng trang cấu hình (tab Tham số, hoặc thẻ của từng tab), CLI `set <tên> <giá trị>` rồi `save`, MAVLink (QGroundControl / Mission Planner) hoặc MSP. Cột "KĐL" = cần khởi động lại sau khi lưu.
 
 Nhóm: [PID & rates](#pid-rates) · [Profile 2 & 3](#profile-2-3) · [Bộ lọc](#bộ-lọc) · [Độ cao & vị trí](#độ-cao-vị-trí) · [Điều hướng & geofence](#điều-hướng-geofence) · [Failsafe & pin](#failsafe-pin) · [Tay điều khiển](#tay-điều-khiển) · [Chế độ (công tắc)](#chế-độ-công-tắc) · [Cổng & kết nối](#cổng-kết-nối) · [Motor & hệ thống](#motor-hệ-thống) · [VTX & LED](#vtx-led) · [OSD & blackbox](#osd-blackbox) · [Hiệu chuẩn & cảm biến](#hiệu-chuẩn-cảm-biến) · [Khác](#khác)
 
@@ -401,6 +401,8 @@ Nhóm: [PID & rates](#pid-rates) · [Profile 2 & 3](#profile-2-3) · [Bộ lọc
 | `est_acc_noise` | 0.6 | 0.05 … 5 | Độ nhiễu accel cho bộ ước lượng |
 | `est_gpsvel_noise` | 0.3 | 0.05 … 5 | Độ nhiễu vận tốc GPS |
 | `mag_learn` | 1 | 0 … 1 | Tự học độ lệch la bàn khi bay: cần GPS và vài vòng quay, lưu khi hạ cánh |
+| `imu_hw` (KĐL) | 0 | 0 … 9 | Loại IMU: tự động hoặc một dòng chip, chọn sai thì vẫn tự tìm chip khác. 0 = Tự động, 1 = MPU6000 / 6500 / 9250, ICM-206xx, 2 = ICM-426xx / IIM-4265x, 3 = ICM-456xx, 4 = BMI088, 5 = BMI160, 6 = BMI270, 7 = LSM6DSx / ISM330, 8 = LSM6DSV16X / 32X, 9 = MPU6050 (I2C) |
+| `mag_hw` (KĐL) | 0 | 0 … 10 | Loại compass: tự động, không dùng, hoặc một dòng chip. 0 = Tự động, 1 = Không dùng, 2 = QMC5883L, 3 = QMC5883P, 4 = HMC5883L / HMC5983, 5 = IST8310, 6 = IST8308, 7 = LIS3MDL, 8 = LIS2MDL / IIS2MDC, 9 = MMC5983MA, 10 = RM3100 |
 | `rf_max_m` | 8 m | 0.5 … 40 | Tầm xa tối đa cảm biến khoảng cách (m) |
 | `flow_scale` | 10.5 | 0.1 … 100 | Hệ số optical flow |
 | `flow_align` | 0 | 0 … 3 | Hướng lắp optical flow |
@@ -450,6 +452,7 @@ Nhóm: [PID & rates](#pid-rates) · [Profile 2 & 3](#profile-2-3) · [Bộ lọc
 | `dr_time_s` | 30 s | 0 … 120 | Mất GPS: giữ vị trí bằng mô hình cản gió (EKF) trong bấy nhiêu giây, 0 tắt |
 | `radio_id` (KĐL) | 0 | 0 … 255 | Mã liên kết radio: phải trùng LINK_ID của tay TX |
 | `radio_power` (KĐL) | 10 | 2 … 17 | Công suất phát telemetry SX1278: dBm, 10 dBm = 10 mW |
+| `baro_hw` (KĐL) | 0 | 0 … 9 | Loại baro: tự động, không dùng, hoặc một dòng chip. 0 = Tự động, 1 = Không dùng, 2 = BMP280 / BME280, 3 = BMP388 / BMP390, 4 = BMP581 / BMP585, 5 = DPS310 / SPL06 / SPL07, 6 = MS5611, 7 = MS5607, 8 = BMP085 / BMP180, 9 = LPS22HB / HH / DF |
 | `beacon_s` | 10 s | 0 … 120 | Motor kêu bíp khi mất sóng: DShot beacon sau bấy nhiêu giây khi đang disarm, để tìm drone; 0 tắt |
 | `stick_cmds` | 1 | 0 … 1 | Lệnh bằng cần khi disarm: hiệu chuẩn, chọn profile, trim, lưu, mở menu OSD |
 | `headfree_type` | 0 | 0 … 1 | HEADFREE: 0 hướng mũi lúc arm là phía trước, 1 khoá theo nhà; kéo cần về = bay về nhà |

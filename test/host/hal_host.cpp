@@ -21,6 +21,9 @@ std::vector<uint8_t> log;
 float vbatPin = 1.5f, currentPin = -1.0f;
 std::map<uint8_t, uint8_t> spiRegs;
 std::function<void(uint8_t, uint8_t)> spiOnWrite;
+std::vector<uint8_t> spiRaw;
+std::function<void(uint8_t, uint8_t)> i2cOnCommand;
+std::function<void(uint8_t, uint8_t)> i2cOnRead;
 std::map<uint8_t, std::map<uint8_t, uint8_t>> i2cRegs;
 std::map<uint8_t, std::map<uint8_t, uint8_t>> i2cWrites;
 bool fakeSpi = false;
@@ -62,6 +65,9 @@ void reset() {
   log.clear();
   spiRegs.clear();
   spiOnWrite = nullptr;
+  spiRaw.clear();
+  i2cOnCommand = nullptr;
+  i2cOnRead = nullptr;
   i2cRegs.clear();
   i2cWrites.clear();
   fakeSpi = false;
@@ -90,6 +96,7 @@ bool i2cProbe(uint8_t a) { return host::i2cRegs.count(a) > 0; }
 bool i2cRead(uint8_t a, uint8_t reg, uint8_t* b, uint8_t n) {
   auto it = host::i2cRegs.find(a);
   if (it == host::i2cRegs.end()) return false;
+  if (host::i2cOnRead) host::i2cOnRead(a, reg);
   for (uint8_t i = 0; i < n; i++) b[i] = it->second.count((uint8_t)(reg + i)) ? it->second[(uint8_t)(reg + i)] : 0;
   return true;
 }
@@ -98,7 +105,11 @@ bool i2cWrite(uint8_t a, uint8_t reg, uint8_t v) {
   host::i2cWrites[a][reg] = v;
   return true;
 }
-bool i2cCommand(uint8_t, uint8_t) { return false; }
+bool i2cCommand(uint8_t a, uint8_t cmd) {
+  if (!host::i2cRegs.count(a)) return false;
+  if (host::i2cOnCommand) host::i2cOnCommand(a, cmd);
+  return true;
+}
 bool i2cReadRaw(uint8_t, uint8_t*, uint8_t) { return false; }
 
 bool spiHasDevice(SpiDev d) {
@@ -121,7 +132,11 @@ bool spiWrite(SpiDev d, uint8_t reg, uint8_t v) {
   else host::spiRegs[reg] = v;
   return true;
 }
-bool spiWriteRaw(SpiDev, const uint8_t*, size_t) { return false; }
+bool spiWriteRaw(SpiDev d, const uint8_t* b, size_t n) {
+  if (!host::fakeSpi || d != SpiDev::IMU) return false;
+  host::spiRaw.assign(b, b + n);
+  return true;
+}
 bool spiTransfer(SpiDev d, const uint8_t* tx, uint8_t* rx, size_t n) {
   if (d != SpiDev::RADIO || !host::radioSpi) return false;
   std::vector<uint8_t> t(n, 0), r(n, 0);

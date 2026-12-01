@@ -102,9 +102,10 @@ Kiểm tra nhanh trên board: `tools\aqtest.bat` (Windows) gửi `status` / `per
 
 | Loại | Thiết bị (tự nhận diện) |
 |---|---|
-| IMU | BMI088, **ICM-45686**, ICM-45605, ICM-42688-P, ICM-42605, LSM6DSO / DSR / DSL, ISM330DHCX, MPU6000/6500/9250, ICM-20602/20689 (SPI); MPU6050 (I2C) |
-| Baro | DPS310 / SPL06, **BMP388**, BMP390, BMP280, BME280, MS5611 |
-| Compass | QMC5883L, **QMC5883P**, HMC5883L, IST8310, LIS3MDL |
+| IMU | **ICM-45686** / 45605; ICM-42688-P / 42686-P / 42622-P / 42605, IIM-42652 / 42653; BMI088, BMI160, BMI270; LSM6DS3 / DSL / DSO / DSR, ISM330DHCX, ASM330LHH, LSM6DSV16X / 32X; MPU6000 / 6500 / 9250 / 9255, ICM-20601 / 20602 / 20608-G / 20689 (SPI); MPU6050 (I2C) |
+| Baro | **BMP388** / BMP390, BMP280 / BME280, BMP581 / BMP585, DPS310 / DPS368 / SPL06 / SPL07-003, MS5611, MS5607, BMP085 / BMP180, LPS22HB / HH / DF |
+| Compass | QMC5883L, **QMC5883P**, HMC5883L / HMC5983, IST8310, IST8308, LIS3MDL, LIS2MDL / IIS2MDC, MMC5983MA, RM3100 |
+| Chọn chip | Tự nhận (mặc định) hoặc chọn dòng chip như Betaflight: `imu_hw`, `baro_hw`, `mag_hw` (baro / compass có cả "không dùng"); tab Cảm biến → Loại chip cảm biến |
 | GPS | u-blox M8/M9/M10 (UBX NAV-PVT, tự cấu hình 10 Hz) + NMEA |
 | Receiver | **CRSF / ExpressLRS** (kèm telemetry ngược), SBUS, iBUS; trên H743 thêm **SX1278 LoRa / nRF24L01+ cắm thẳng vào FC** cho tay TX tự làm (`TX/`, `rx_radio`) |
 | ESC | DShot300/600 (lệnh đặc biệt), **bidirectional DShot**, **EDT** (nhiệt / áp / dòng qua dây tín hiệu), PWM, OneShot125; telemetry serial BLHeli32 / AM32 / KISS |
