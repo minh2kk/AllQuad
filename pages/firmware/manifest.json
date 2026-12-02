@@ -1,29 +1,29 @@
 {
  "version": "2.2.0",
- "date": "2026-11-22",
+ "date": "2026-12-02",
  "files": [
   {
    "file": "AllQuad-esp32s3-n16r8-app.bin",
    "name": "ESP32-S3 N16R8 (giữ cấu hình)",
    "target": "esp",
-   "size": 1547920,
-   "sha256": "03379ea0801838acdf3c6ca4f6eed644a8c8361a4378fc854b420422f1127714",
+   "size": 1623008,
+   "sha256": "842bbb9e5e55509cb9d428e7ffcc2f448fa9633782060e02c8e7a18e1b3e67e7",
    "match": "ESP32-S3-N16R8"
   },
   {
    "file": "AllQuad-esp32s3-n16r8-full.bin",
    "name": "ESP32-S3 N16R8, file gộp (board trống / đổi phân vùng)",
    "target": "esp",
-   "size": 1613456,
-   "sha256": "e388357afd6f26ed63431b38b2f7f39ed8e3893adc34095c4026d339b737f5c8",
+   "size": 1688544,
+   "sha256": "44b662a19986487396d6d3d421e229241ec859797c9a66b73b61c016b857b910",
    "note": "File gộp ghi cả bảng phân vùng: cấu hình về mặc định (nhớ sao lưu)."
   },
   {
    "file": "AllQuad-esp32dev-full.bin",
    "name": "ESP32 DevKit (WROOM-32), file gộp",
    "target": "esp",
-   "size": 1639200,
-   "sha256": "5ca0ca313cb05c328bf57f7e4a58a9a80f9b809b07ce768fb7a64fdb641cabaf",
+   "size": 1660560,
+   "sha256": "0b55090507811bac1c3e980a02f5a4db4cdd617840e3056f205cad0ab69657eb",
    "match": "ESP32-DevKit",
    "note": "Từ v2.1 ô firmware 4 MB lớn hơn: phải nạp file gộp này một lần, cấu hình về mặc định (nhớ sao lưu)."
   },
@@ -31,71 +31,71 @@
    "file": "AllQuad-esp32s3-app.bin",
    "name": "ESP32-S3 DevKitC (giữ cấu hình)",
    "target": "esp",
-   "size": 1542688,
-   "sha256": "1aded4963c67b0f84dc549be41dfa2a7b55651347c4b091eec39fb9b2400a95d",
+   "size": 1617776,
+   "sha256": "de3e94a728cad4e9ad10aa4be3b02729895ced169e3378f4e2bda5a7f3acbf9b",
    "match": "ESP32-S3-DevKitC"
   },
   {
    "file": "AllQuad-esp32c6-app.bin",
    "name": "ESP32-C6 DevKitC (giữ cấu hình)",
    "target": "esp",
-   "size": 1672224,
-   "sha256": "5dcf2ace7dcef1e04446198bcf49cac8acfdd72d81742964b6f680e2257207a7",
+   "size": 1740368,
+   "sha256": "3b474fb16056d7eed592ee9ce960294bc3a968d5d742157e617dba4a42421eaf",
    "match": "ESP32-C6"
   },
   {
    "file": "AllQuad-esp32p4-app.bin",
    "name": "ESP32-P4 (giữ cấu hình)",
    "target": "esp",
-   "size": 1622128,
-   "sha256": "3af43f91385b419e30ca4c3d9c40e5db6fd25c1a3fc56fef7f24c8572049df6e",
+   "size": 1670240,
+   "sha256": "ec8432e9bd40010cb75f3269331133e97ff681b032d1214568faf94e516b0162",
    "match": "ESP32-P4"
   },
   {
    "file": "AllQuad-bridge-esp32c3-full.bin",
    "name": "Cầu WiFi ESP32-C3 (không phải FC)",
    "target": "esp",
-   "size": 1289584,
-   "sha256": "40c69df9ed76898c65545b2e96fb2fd6f5a6ca26c10c21274a12af495c6ce135"
+   "size": 1301824,
+   "sha256": "2771018ad50d3cf384931534ab2258153fd5042aa7c8614087db3e4cdea0853f"
   },
   {
    "file": "AllQuad-stm32h743_devebox.bin",
    "name": "STM32H743 DevEBox",
    "target": "stm",
-   "size": 348044,
-   "sha256": "ebba6bf660b3afb24bd8a24e64709f8f9d0dd54ac6d3951a7453afea27d3bb1d",
+   "size": 394604,
+   "sha256": "b7a7ad72cb568349db7ced9da562c896c37b7f47e880159bc97c599a43c762d0",
    "match": "DevEBox"
   },
   {
    "file": "AllQuad-stm32h743_weact.bin",
    "name": "STM32H743 WeAct",
    "target": "stm",
-   "size": 348148,
-   "sha256": "3c299373ed7748b3bba5ef9c0f0757ab721dfd69ea59e29999eeb70161016710",
+   "size": 394708,
+   "sha256": "d9ac6449cd669775a9bfa43a71345fdba9653611b137499be90207be261d67be",
    "match": "STM32H743-WeAct"
   },
   {
    "file": "AllQuad-stm32f405.bin",
    "name": "STM32F405",
    "target": "stm",
-   "size": 321188,
-   "sha256": "0bc4c4596b3b83c25126dffdc5f034b577e3d8738b48064ed859de726e149b02",
+   "size": 358788,
+   "sha256": "186238f2a0e03b4f48130da27a286ae4e5f899a965debba23d73e9702501175d",
    "match": "STM32F405"
   },
   {
    "file": "AllQuad-stm32f722.bin",
    "name": "STM32F722",
    "target": "stm",
-   "size": 319680,
-   "sha256": "a224b8cb8c367b9e847cb3037531fb9fdbc82c07f0a0aa44ea2bfe1ab81f8022",
+   "size": 357680,
+   "sha256": "0cfd99f26fe44c14fca529143db7930aca7edde75eb282950589e8ddc1de78aa",
    "match": "STM32F722"
   },
   {
    "file": "AllQuad-blackpill_f411ce.bin",
    "name": "STM32F411 Black Pill",
    "target": "stm",
-   "size": 318904,
-   "sha256": "c9e1907cb6db306a6a48564904d5293fa904cf0576ab01280c9d2c7078bb9b8d",
+   "size": 356552,
+   "sha256": "43e9e3b57bdd6494a165f30cc1b81e87e2c187fc10f3976c4357fdd7e0d6a6c3",
    "match": "F411"
   }
  ]
