@@ -171,4 +171,50 @@ jobs:
       - name: STM32F405 boot test (CLI answers in QEMU) + stack free per task
         run: |
           pio run -e stm32f405_qemu
-          sh tools/qemu_f405.sh
+          sh tools/qemu_f405.sh  pages:
+    # Every push to main whose checks all pass publishes the configurator (with the WebAssembly demo) and
+    # the firmware of every board on GitHub Pages: the online page and its flasher always match main.
+    # (pages.yml, which publishes the committed pages/ folder, is now only a manual fallback.)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [host, robustness, web, flasher, firmware, tx, qemu]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: true
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: firmware-*
+          path: .pio/build
+      - name: Firmware images where make_pages expects them (.pio/build/<env>/)
+        run: for d in .pio/build/firmware-*; do mv "$d" ".pio/build/${d#.pio/build/firmware-}"; done; ls .pio/build
+      - name: Configurator page (+ demo drone as WebAssembly)
+        run: |
+          curl -sSL https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-25/wasi-sdk-25.0-x86_64-linux.tar.gz | tar xz -C /tmp
+          WASI_SDK=/tmp/wasi-sdk-25.0-x86_64-linux sh tools/build_wasm.sh
+          npm install --no-audit --no-fund
+          pip install zopfli
+          python3 tools/embed_web.py
+      - name: Page bundle (all boards must be there)
+        run: |
+          python3 tools/make_pages.py _site
+          python3 -c "import json,sys; n=len(json.load(open('_site/firmware/manifest.json'))['files']); print(n,'firmware files'); sys.exit(n != 12)"
+          { echo "### GitHub Pages"; echo; cat _site/version.json; echo; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

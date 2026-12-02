@@ -233,7 +233,7 @@ Trang cấu hình cho STM32 là một file (`build/web/AllQuad-Configurator.html
 
 **Cài làm ứng dụng (PWA, bản GitHub Pages):** `tools/make_pages.py` thêm vào bản Pages manifest, biểu tượng, `sw.js` và `version.json`. Mở `https://<tên>.github.io/AllQuad/` bằng Chrome/Edge → nút *Cài làm ứng dụng* ở màn hình kết nối (điện thoại: *Thêm vào màn hình chính*).
 - **Không có mạng:** app mở bản đã lưu lần trước (kết nối USB, phân tích blackbox, drone ảo đều chạy).
-- **Có mạng:** mỗi lần mở, khi quay lại app, và 15 phút một lần, app hỏi `version.json` trên GitHub Pages. Có bản mới → tải ngay nếu chưa nối FC; đang nối FC thì hiện thanh *Có bản mới* và tự cập nhật khi ngắt kết nối. Push lên `main` (đã chạy `make_pages.py`) là app ở mọi máy tự lên bản đó.
+- **Có mạng:** mỗi lần mở, khi quay lại app, và 15 phút một lần, app hỏi `version.json` trên GitHub Pages. Có bản mới → tải ngay nếu chưa nối FC; đang nối FC thì hiện thanh *Có bản mới* và tự cập nhật khi ngắt kết nối. Mỗi lần push lên `main` qua hết CI, job `pages` của CI tự build trang + firmware mọi board và đăng lên GitHub Pages (không cần chạy `make_pages.py` hay commit `pages/`): app ở mọi máy tự lên bản đó.
 - Bản trang nằm trong firmware (ESP32 qua WiFi) không cài làm app.
 
 ## Cài đặt lần đầu
@@ -701,7 +701,7 @@ Ví dụ: `logic 1 1 2 1 2 0 1200 1 0 0` = độ cao > 120 m → kêu còi.
   - Chọn `firmware.bin`; ghi vào ô OTA còn lại.
   - Không chạy bình thường trong 15 s đầu thì tự quay về bản cũ.
   - **Ký số (tuỳ chọn):** `python3 tools/ota_sign.py keygen` tạo khoá riêng ở `~/.allquad/ota_private.pem` (không nằm trong thư mục dự án; **sao lưu nó**) và khoá công khai `src/web/ota_pubkey.h`. Nạp bản có khoá qua USB một lần; từ đó drone **chỉ nhận qua WiFi file `firmware.signed.bin`** (PlatformIO tự tạo cạnh `firmware.bin` khi có khoá; ECDSA P-256 trên SHA-256 của ảnh firmware). File không ký / ký khoá khác bị từ chối, firmware cũ giữ nguyên. Mất khoá thì chỉ còn nạp USB. Không chạy `keygen` thì mọi thứ như cũ.
-- **Nạp firmware từ trang (GitHub Pages):** `python3 tools/make_pages.py` tạo thư mục `pages/` = trang + `firmware/*.bin` + `manifest.json` (kích thước, SHA-256). Đưa thư mục lên Pages; hộp *Nạp firmware* có mục *Bản phát hành trên trang này*, tự chọn đúng board, tải về và kiểm SHA-256 trước khi nạp.
+- **Nạp firmware từ trang (GitHub Pages):** `python3 tools/make_pages.py` tạo thư mục `pages/` = trang + `firmware/*.bin` + `manifest.json` (kích thước, SHA-256). CI làm việc này sau mỗi push lên `main` (workflow `pages.yml` chỉ còn để đăng tay thư mục `pages/` khi cần); hộp *Nạp firmware* có mục *Bản phát hành trên trang này*, tự chọn đúng board, tải về và kiểm SHA-256 trước khi nạp.
 - **Nâng cấp giữ cấu hình:** tham số mới chỉ thêm vào cuối. Cấu hình cũ (v15 trở lên) tự chuyển sang **v31** với giá trị mặc định cho trường mới.
 - **v2.2, ESP32 DevKit 4 MB:** ô firmware tăng 1,5 → 1,625 MB (flash đang dùng 95 % → 88 %, còn chỗ cho bản sau), blackbox 896 → 640 KB (~14 s ở 500 Hz; dùng thẻ SD nếu cần log dài). Board đang chạy bảng cũ vẫn chạy và vẫn cập nhật qua WiFi được chừng nào firmware còn vừa ô 1,5 MB; muốn có bảng mới thì nạp **file gộp** qua USB một lần (sao lưu cấu hình trước). Cấu hình v31 (`bb_gyro_s`). ESP32-S3 / C6 / P4 không đổi.
 - **v2.1, ESP32 DevKit 4 MB:** ô firmware tăng 1,375 → 1,5 MB (blackbox còn 896 KB). Board đang chạy bảng phân vùng cũ phải nạp **file gộp** qua USB một lần (cấu hình về mặc định: sao lưu trước); cập nhật qua WiFi sẽ báo lỗi chứ không ghi hỏng. ESP32-S3 / C6 / P4 không đổi.

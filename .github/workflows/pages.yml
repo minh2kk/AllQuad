@@ -1,11 +1,8 @@
-# Publishes the folder pages/ (configurator index.html + firmware/ + manifest.json) on GitHub Pages
-# every time something under pages/ is pushed to main.
+# Manual fallback: publishes the committed folder pages/ on GitHub Pages (Actions -> pages -> Run workflow).
+# Normally the "pages" job of ci.yml publishes a fresh build after every push to main that passes CI.
 # One-time setting: GitHub -> Settings -> Pages -> Build and deployment -> Source: "GitHub Actions".
 name: pages
 on:
-  push:
-    branches: [main]
-    paths: ["pages/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 permissions:
   contents: read
