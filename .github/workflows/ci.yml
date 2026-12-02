@@ -171,7 +171,8 @@ jobs:
       - name: STM32F405 boot test (CLI answers in QEMU) + stack free per task
         run: |
           pio run -e stm32f405_qemu
-          sh tools/qemu_f405.sh  pages:
+          sh tools/qemu_f405.sh
+  pages:
     # Every push to main whose checks all pass publishes the configurator (with the WebAssembly demo) and
     # the firmware of every board on GitHub Pages: the online page and its flasher always match main.
     # (pages.yml, which publishes the committed pages/ folder, is now only a manual fallback.)
