@@ -58,8 +58,10 @@ def check_esptool(pio, envs):
     if not os.path.exists(py):
         return  # pio outside a penv: nothing to check here
     if subprocess.run([py, "-c", "import esptool"], capture_output=True).returncode != 0:
+        cmd = ('& "%s" -m pip install esptool    (PowerShell; in cmd.exe without the leading &)' % py if os.name == "nt"
+               else '"%s" -m pip install esptool' % py)
         sys.exit("FAILED: esptool missing in PlatformIO's Python (needed to pack the ESP32 firmware.bin).\n"
-                 "Install it once, then run again:\n    \"%s\" -m pip install esptool" % py)
+                 "Install it once, then run again:\n    " + cmd)
 
 
 def step(n, text):
