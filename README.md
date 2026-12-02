@@ -117,6 +117,8 @@ Sơ đồ chân từng board: [`docs/HARDWARE.md`](docs/HARDWARE.md). Board nào
 
 ## Build & nạp firmware
 
+> **Build xong là đồng bộ hết:** `tools\release.bat` (hoặc `python tools/release.py`) build mọi board, cập nhật trang cấu hình offline, `firmware/` và `pages/` (`version.json`) trên máy trong một lệnh; bản online do CI tự đăng sau mỗi lần push. Danh sách việc cần làm khi build, nạp, phát hành: [`docs/BUILD.md`](docs/BUILD.md).
+
 Cài [PlatformIO](https://platformio.org), rồi:
 ```bash
 pio run -e esp32s3_n16r8 -t upload       # ESP32-S3 N16R8 (đổi env theo bảng trên)
