@@ -191,7 +191,7 @@ static const ParamInfo PARAMS[] = {
     PR("rx_radio", U8, rx_radio, 0, 2),
     PR("radio_id", U8, radio_id, 0, 255),
     PR("radio_power", U8, radio_power, 2, 17),
-    PR("imu_hw", U8, imu_hw, 0, 9),
+    PR("imu_hw", U8, imu_hw, 0, 10),
     PR("baro_hw", U8, baro_hw, 0, 9),
     PR("mag_hw", U8, mag_hw, 0, 10),
     P("motor_warn", U8, motor_warn, 0, 1),

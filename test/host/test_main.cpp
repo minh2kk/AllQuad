@@ -3043,6 +3043,30 @@ static void testSensorChips() {
             fabsf(g.x * RAD2DEG - 10.0f) < 0.01f && fabsf(a.y - GRAVITY) < 0.01f,
         "BMI160: 3.2 kHz OSR2 at a 2 kHz loop, 16 g, gyro then accel, FRD");
 
+  // ---- BMI323: 16-bit registers (the fake keeps them as byte pairs), soft reset word, data
+  hal::host::reset();
+  hal::host::fakeSpi = true;
+  r[0x00] = 0x43;
+  static std::vector<std::pair<uint8_t, uint16_t>> w323;
+  w323.clear();
+  hal::host::spiOnRaw = [](const std::vector<uint8_t>& b) {
+    if (b.size() != 3) return;
+    w323.push_back({b[0], (uint16_t)(b[1] | (b[2] << 8))});
+    hal::host::spiRegs[b[0]] = b[1];
+    hal::host::spiRegs[(uint8_t)(b[0] + 1)] = b[2];
+  };
+  put16le(r, 0x03, 0); put16le(r, 0x05, 2048); put16le(r, 0x07, 0);   // accel Y +1 g
+  put16le(r, 0x09, 0); put16le(r, 0x0B, 0); put16le(r, 0x0D, -1638);  // gyro Z -100 dps
+  imu = probeImu(1000);
+  bool resetOk = w323.size() >= 3 && w323[0].first == 0x7E && w323[0].second == 0xDEAF;
+  bool conf = false;
+  for (auto& x : w323) conf |= x.first == 0x21 && x.second == 0x70CC;
+  CHECK(imu && !strcmp(imu->name(), "BMI323") && resetOk && conf && imu->read(g, a) && fabsf(a.y + GRAVITY) < 0.01f &&
+            fabsf(g.z * RAD2DEG - 100.0f) < 0.05f,
+        "BMI323: soft reset 0xDEAF, gyro 1.6 kHz ODR/4 2000 dps, 16-bit data accel then gyro, FRD");
+  r[0x00] = 0x24;
+  CHECK(!probeImu(1000, IMU_BMI323), "BMI323: a BMI270 id is not taken");
+
   // ---- LSM6DSV16X / 32X: reset handshake, full scales, variant from CTRL8
   for (int v32 = 0; v32 < 2; v32++) {
     hal::host::reset();

@@ -22,6 +22,7 @@ float vbatPin = 1.5f, currentPin = -1.0f;
 std::map<uint8_t, uint8_t> spiRegs;
 std::function<void(uint8_t, uint8_t)> spiOnWrite;
 std::vector<uint8_t> spiRaw;
+std::function<void(const std::vector<uint8_t>&)> spiOnRaw;
 std::function<void(uint8_t, uint8_t)> i2cOnCommand;
 std::function<void(uint8_t, uint8_t)> i2cOnRead;
 std::map<uint8_t, std::map<uint8_t, uint8_t>> i2cRegs;
@@ -66,6 +67,7 @@ void reset() {
   spiRegs.clear();
   spiOnWrite = nullptr;
   spiRaw.clear();
+  spiOnRaw = nullptr;
   i2cOnCommand = nullptr;
   i2cOnRead = nullptr;
   i2cRegs.clear();
@@ -135,6 +137,7 @@ bool spiWrite(SpiDev d, uint8_t reg, uint8_t v) {
 bool spiWriteRaw(SpiDev d, const uint8_t* b, size_t n) {
   if (!host::fakeSpi || d != SpiDev::IMU) return false;
   host::spiRaw.assign(b, b + n);
+  if (host::spiOnRaw) host::spiOnRaw(host::spiRaw);
   return true;
 }
 bool spiTransfer(SpiDev d, const uint8_t* tx, uint8_t* rx, size_t n) {

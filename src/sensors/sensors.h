@@ -60,6 +60,7 @@ enum ImuHw : uint8_t {
   IMU_LSM6,     // LSM6DS3 / DSL / DSO / DSR, ISM330DHCX / DLC, ASM330LHH
   IMU_LSM6DSV,  // LSM6DSV16X / 32X
   IMU_MPU6050,  // I2C
+  IMU_BMI323,
   IMU_HW_COUNT
 };
 enum BaroHw : uint8_t {

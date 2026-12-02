@@ -401,7 +401,7 @@ Nhóm: [PID & rates](#pid-rates) · [Profile 2 & 3](#profile-2-3) · [Bộ lọc
 | `est_acc_noise` | 0.6 | 0.05 … 5 | Độ nhiễu accel cho bộ ước lượng |
 | `est_gpsvel_noise` | 0.3 | 0.05 … 5 | Độ nhiễu vận tốc GPS |
 | `mag_learn` | 1 | 0 … 1 | Tự học độ lệch la bàn khi bay: cần GPS và vài vòng quay, lưu khi hạ cánh |
-| `imu_hw` (KĐL) | 0 | 0 … 9 | Loại IMU: tự động hoặc một dòng chip, chọn sai thì vẫn tự tìm chip khác. 0 = Tự động, 1 = MPU6000 / 6500 / 9250, ICM-206xx, 2 = ICM-426xx / IIM-4265x, 3 = ICM-456xx, 4 = BMI088, 5 = BMI160, 6 = BMI270, 7 = LSM6DSx / ISM330, 8 = LSM6DSV16X / 32X, 9 = MPU6050 (I2C) |
+| `imu_hw` (KĐL) | 0 | 0 … 10 | Loại IMU: tự động hoặc một dòng chip, chọn sai thì vẫn tự tìm chip khác. 0 = Tự động, 1 = MPU6000 / 6500 / 9250, ICM-206xx, 2 = ICM-426xx / IIM-4265x, 3 = ICM-456xx, 4 = BMI088, 5 = BMI160, 6 = BMI270, 7 = LSM6DSx / ISM330, 8 = LSM6DSV16X / 32X, 9 = MPU6050 (I2C), 10 = BMI323 |
 | `mag_hw` (KĐL) | 0 | 0 … 10 | Loại compass: tự động, không dùng, hoặc một dòng chip. 0 = Tự động, 1 = Không dùng, 2 = QMC5883L, 3 = QMC5883P, 4 = HMC5883L / HMC5983, 5 = IST8310, 6 = IST8308, 7 = LIS3MDL, 8 = LIS2MDL / IIS2MDC, 9 = MMC5983MA, 10 = RM3100 |
 | `rf_max_m` | 8 m | 0.5 … 40 | Tầm xa tối đa cảm biến khoảng cách (m) |
 | `flow_scale` | 10.5 | 0.1 … 100 | Hệ số optical flow |

@@ -189,6 +189,7 @@ giảm khoảng 0.3 kB so với trước.
 | BMI088 | board có chân IMU2 CS (DevEBox H743 PE15, F411 PB12, F722 PC4, ESP32-S3, ESP32-P4) | accel nằm trên IMU2 CS; khi đó không có IMU thứ hai (`imu_dual`) |
 | `imu_sync 1` (ngắt data-ready) | board có chân IMU INT | chỉ ICM-456xx / ICM-426xx; chip khác chạy theo timer như cũ |
 | BMI160 / BMI270 | – | gyro 3.2 kHz, lọc trong chip OSR4 (vòng 1 kHz) / OSR2 (vòng ≥ 2 kHz) như Betaflight. BMI270 nạp cấu hình 328 byte của Bosch (BSD-3) mỗi lần khởi động |
+| BMI323 | – | thanh ghi 16 bit, không cần nạp cấu hình; gyro 1.6 kHz (vòng 1 kHz) / 3.2 kHz (vòng ≥ 2 kHz), lọc ODR/4; accel 800 Hz |
 | LSM6DSV16X / 32X | – | gyro 7.68 kHz + LPF1 ~280 Hz, accel 960 Hz; bản 32X tự nhận (dải gấp đôi) |
 | ICM-42686-P / IIM-42653 | – | 42686 chạy 2000 °/s / 16 g; IIM-42653 chạy dải gốc 4000 °/s / 32 g |
 | `imu_hw` chọn sai / chip hỏng | – | không bao giờ bay thiếu IMU: firmware tìm mọi loại và báo "imu_hw: chosen IMU not found" |

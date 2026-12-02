@@ -1,7 +1,7 @@
 // AllQuad - IMU drivers
 //   SPI : ICM-45686 / 45605; ICM-42688-P / 42686-P / 42622-P / 42605, IIM-42652 / 42653;
 //         MPU6000 / 6500 / 9250 / 9255, ICM-20601 / 20602 / 20608-G / 20689;
-//         BMI088 (separate gyro / accel chip selects), BMI160, BMI270;
+//         BMI088 (separate gyro / accel chip selects), BMI160, BMI270, BMI323;
 //         LSM6DS3 / DSL / DSO / DSR, ISM330DHCX / DLC, ASM330LHH; LSM6DSV16X / 32X
 //   I2C : MPU6050 (fallback)
 // Every probe reads the chip's ID register first and only then resets / configures it, so a missing chip
@@ -377,6 +377,53 @@ class Bmi270 : public ImuDriver {
   const char* name() const override { return "BMI270"; }
 };
 
+// ------------------------------------------------------------------ Bosch BMI323
+// 16-bit registers (two bytes each, LSB first); SPI reads return one dummy byte, then the words.
+// Starts in I2C mode: a rising chip-select edge (a read) selects SPI, again after the soft reset
+// (0xDEAF to CMD). No configuration upload. Field layout from the Bosch BMI323 Sensor API (bmi3_defs.h):
+// ACC_CONF / GYR_CONF = odr 3:0, range 6:4, bw 7 (1 = ODR/4), avg 10:8, mode 14:12 (7 high performance).
+// Gyro 1.6 kHz (1 kHz loop) / 3.2 kHz (2 kHz+) at ODR/4 (400 / 800 Hz, below the loop's Nyquist),
+// accelerometer 800 Hz at ODR/4. Data: accel X..Z (0x03-0x05) then gyro X..Z (0x06-0x08).
+class Bmi323 : public ImuDriver {
+ public:
+  bool init(uint16_t loopHz) override {
+    hal::spiSetSpeed(dev_, 1000000);
+    uint8_t id[2];
+    hal::spiRead(dev_, 0x00, id, 2, true);  // CS edge: SPI mode
+    hal::delayMs(1);
+    if (!hal::spiRead(dev_, 0x00, id, 2, true) || id[0] != 0x43) return false;
+    write16(0x7E, 0xDEAF);  // CMD: soft reset (1.5 ms)
+    hal::delayMs(3);
+    hal::spiRead(dev_, 0x00, id, 2, true);  // back to SPI after the reset
+    if (!hal::spiRead(dev_, 0x00, id, 2, true) || id[0] != 0x43) return false;
+    uint8_t err[2] = {0xFF, 0xFF};
+    if (!hal::spiRead(dev_, 0x01, err, 2, true) || (err[0] & 0x01)) return false;  // ERR_REG: fatal error
+    write16(0x20, (uint16_t)(0x7000 | 0x0080 | (3 << 4) | 0x0B));  // ACC_CONF: high perf, ODR/4, 16 g, 800 Hz
+    write16(0x21, (uint16_t)(0x7000 | 0x0080 | (4 << 4) | (loopHz >= 2000 ? 0x0D : 0x0C)));  // GYR_CONF: 2000 dps
+    hal::delayMs(50);  // gyro start-up
+    uint16_t g = 0;
+    uint8_t r[2];
+    if (hal::spiRead(dev_, 0x21, r, 2, true)) g = (uint16_t)(r[0] | (r[1] << 8));
+    if ((g & 0x7000) != 0x7000) return false;  // configuration not taken
+    hal::spiSetSpeed(dev_, 10000000);
+    return true;
+  }
+  bool read(Vec3& gyro, Vec3& acc) override {
+    uint8_t b[12];
+    if (!hal::spiRead(dev_, 0x03, b, 12, true)) return false;
+    acc = toFrd(le16(b), le16(b + 2), le16(b + 4)) * ACC_16G;
+    gyro = toFrd(le16(b + 6), le16(b + 8), le16(b + 10)) * (fc::DEG2RAD / 16.384f);
+    return true;
+  }
+  const char* name() const override { return "BMI323"; }
+
+ private:
+  void write16(uint8_t reg, uint16_t v) {
+    const uint8_t b[3] = {reg, (uint8_t)v, (uint8_t)(v >> 8)};
+    hal::spiWriteRaw(dev_, b, 3);
+  }
+};
+
 // ------------------------------------------------------------------ ST LSM6DSx / ISM330 / ASM330
 class Lsm6 : public ImuDriver {
  public:
@@ -494,7 +541,7 @@ class Mpu6050 : public ImuDriver {
 
 // ------------------------------------------------------------------ probing
 namespace {
-constexpr size_t kImuSize = MaxSize<Icm456xx, Icm426xx, MpuSpi, Bmi088, Bmi160, Bmi270, Lsm6, Lsm6dsv, Mpu6050>::v;
+constexpr size_t kImuSize = MaxSize<Icm456xx, Icm426xx, MpuSpi, Bmi088, Bmi160, Bmi270, Bmi323, Lsm6, Lsm6dsv, Mpu6050>::v;
 
 // build T in the slot, keep it when it finds its chip
 template <class T>
@@ -516,6 +563,7 @@ ImuDriver* probeFamily(DriverSlot<kImuSize>& slot, uint8_t hw, SpiDev dev, uint1
     case IMU_MPU: return tryImu<MpuSpi>(slot, dev, hz);
     case IMU_BMI270: return tryImu<Bmi270>(slot, dev, hz);
     case IMU_BMI160: return tryImu<Bmi160>(slot, dev, hz);
+    case IMU_BMI323: return tryImu<Bmi323>(slot, dev, hz);
     case IMU_MPU6050: return dev == SpiDev::IMU ? tryImu<Mpu6050>(slot, dev, hz) : nullptr;
   }
   return nullptr;
@@ -523,7 +571,7 @@ ImuDriver* probeFamily(DriverSlot<kImuSize>& slot, uint8_t hw, SpiDev dev, uint1
 // AUTO order: chips with their ID in a dedicated register first; the BMI160 / BMI270 (ID at 0x00, read
 // after a chip-select toggle) after the ones a stray 0x00 read could not mistake; I2C last
 const uint8_t kAutoOrder[] = {IMU_BMI088, IMU_ICM456, IMU_ICM426, IMU_LSM6DSV, IMU_LSM6, IMU_MPU,
-                              IMU_BMI270, IMU_BMI160, IMU_MPU6050};
+                              IMU_BMI270, IMU_BMI323, IMU_BMI160, IMU_MPU6050};
 }  // namespace
 
 ImuDriver* probeImu(uint16_t loopHz, uint8_t hw) {

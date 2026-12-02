@@ -102,7 +102,7 @@ Kiểm tra nhanh trên board: `tools\aqtest.bat` (Windows) gửi `status` / `per
 
 | Loại | Thiết bị (tự nhận diện) |
 |---|---|
-| IMU | **ICM-45686** / 45605; ICM-42688-P / 42686-P / 42622-P / 42605, IIM-42652 / 42653; BMI088, BMI160, BMI270; LSM6DS3 / DSL / DSO / DSR, ISM330DHCX, ASM330LHH, LSM6DSV16X / 32X; MPU6000 / 6500 / 9250 / 9255, ICM-20601 / 20602 / 20608-G / 20689 (SPI); MPU6050 (I2C) |
+| IMU | **ICM-45686** / 45605; ICM-42688-P / 42686-P / 42622-P / 42605, IIM-42652 / 42653; BMI088, BMI160, BMI270, BMI323; LSM6DS3 / DSL / DSO / DSR, ISM330DHCX, ASM330LHH, LSM6DSV16X / 32X; MPU6000 / 6500 / 9250 / 9255, ICM-20601 / 20602 / 20608-G / 20689 (SPI); MPU6050 (I2C) |
 | Baro | **BMP388** / BMP390, BMP280 / BME280, BMP581 / BMP585, DPS310 / DPS368 / SPL06 / SPL07-003, MS5611, MS5607, BMP085 / BMP180, LPS22HB / HH / DF |
 | Compass | QMC5883L, **QMC5883P**, HMC5883L / HMC5983, IST8310, IST8308, LIS3MDL, LIS2MDL / IIS2MDC, MMC5983MA, RM3100 |
 | Chọn chip | Tự nhận (mặc định) hoặc chọn dòng chip như Betaflight: `imu_hw`, `baro_hw`, `mag_hw` (baro / compass có cả "không dùng"); tab Cảm biến → Loại chip cảm biến |
