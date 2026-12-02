@@ -49,6 +49,19 @@ def find_pio():
     return None
 
 
+def check_esptool(pio, envs):
+    """ESP32 boards: PlatformIO packs firmware.bin with esptool from its own Python (penv). If it is missing
+    the build fails only at the very end (minutes later): check first and say how to install it."""
+    if not any(e.startswith(("esp32", "bridge_")) for e in envs):
+        return
+    py = os.path.join(os.path.dirname(pio), "python.exe" if os.name == "nt" else "python")
+    if not os.path.exists(py):
+        return  # pio outside a penv: nothing to check here
+    if subprocess.run([py, "-c", "import esptool"], capture_output=True).returncode != 0:
+        sys.exit("FAILED: esptool missing in PlatformIO's Python (needed to pack the ESP32 firmware.bin).\n"
+                 "Install it once, then run again:\n    \"%s\" -m pip install esptool" % py)
+
+
 def step(n, text):
     print("\n=== %s. %s" % (n, text), flush=True)
 
@@ -95,6 +108,7 @@ def main():
         pio = find_pio()
         if not pio:
             sys.exit("PlatformIO (pio) not found: install it or run with --no-build")
+        check_esptool(pio, envs)
         for e in envs:
             run([pio, "run", "-e", e])
 

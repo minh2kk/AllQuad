@@ -128,4 +128,5 @@ Các board phát hành (env PlatformIO): `esp32s3_n16r8`, `esp32dev`, `esp32s3`,
 | `aqflash` nạp bản cũ | `firmware/` chưa được cập nhật. Chạy `release` trước |
 | `make_pages.py` báo thiếu `AllQuad-Configurator.html` | Chạy `tools/embed_web.py` (`release` tự làm) |
 | Không tìm thấy `pio` | Cài PlatformIO, hoặc dùng `release.bat` (tự tìm `~\.platformio\penv`) |
+| `No module named 'esptool'` (build ESP32 hỏng ở bước tạo `firmware.bin`) | Python riêng của PlatformIO thiếu esptool: `& "$env:USERPROFILE\.platformio\penv\Scripts\python.exe" -m pip install esptool`, rồi chạy lại. `release.py` kiểm tra việc này trước khi build |
 | ESP32 DevKit 4 MB báo lỗi khi cập nhật WiFi | Bảng phân vùng cũ: nạp file gộp `AllQuad-esp32dev-full.bin` qua USB một lần (sao lưu trước) |
