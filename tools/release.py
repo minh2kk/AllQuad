@@ -101,6 +101,15 @@ def main():
     print("AllQuad v%s: %s" % (version, ", ".join(envs)))
 
     step(1, "web page (tools/embed_web.py)")
+    # the real minifier (terser + csso, package.json) makes the page ~25 % smaller after gzip, as CI builds
+    # it; without it embed_web falls back to a line-based one (the ESP32 page would differ from CI's)
+    warnings = []
+    if not os.path.isdir(os.path.join(ROOT, "node_modules", "terser")):
+        npm = shutil.which("npm")
+        if npm:
+            run([npm, "install", "--no-audit", "--no-fund"])
+        else:
+            warnings.append("node / npm not installed: the web page uses the fallback minifier (install Node.js, run again)")
     run([PY, os.path.join(TOOLS, "embed_web.py")])
 
     step(2, "firmware (PlatformIO)")
@@ -149,6 +158,8 @@ def main():
         print("  version.json = page = build/web: v%s, build %s" % (version, ver["build"]))
     if missing:
         print("  not built (left out of pages/ and firmware/): " + ", ".join(missing))
+    for w in warnings:
+        print("  WARNING: " + w)
     if stale:
         print("  WARNING, old images published with v%s (not rebuilt this run): %s" % (version, ", ".join(stale)))
         print("           rebuild them: python tools/release.py   (no -e = every board)")

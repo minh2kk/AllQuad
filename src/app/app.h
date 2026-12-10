@@ -12,7 +12,19 @@
 
 namespace app {
 
-constexpr const char* VERSION = "2.2.0";
+constexpr const char* VERSION = "2.3.0";  // the only place to change it (tools/make_pages.py reads it)
+
+// VERSION as numbers (MAVLink AUTOPILOT_VERSION, MSP FC_VERSION): "a.b.c"
+constexpr int versionPart(const char* s, int idx) {
+  int part = 0, v = 0;
+  for (; *s; s++) {
+    if (*s == '.') { if (part == idx) return v; part++; v = 0; }
+    else if (*s >= '0' && *s <= '9') v = v * 10 + (*s - '0');
+  }
+  return part == idx ? v : 0;
+}
+constexpr int VERSION_MAJOR = versionPart(VERSION, 0), VERSION_MINOR = versionPart(VERSION, 1),
+              VERSION_PATCH = versionPart(VERSION, 2);
 
 struct Drivers {
   drv::ImuDriver* imu;

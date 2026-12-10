@@ -223,6 +223,14 @@ float adcCurrentPin() { return host::currentPin; }
 void ledSet(bool) {}
 void buzzerSet(bool) {}
 
+namespace host {
+void storageForget() { for (bool& v : slotValid) v = false; }
+bool storageRaw(Slot s, void* d, size_t n) {
+  if (!slotValid[(int)s] || n > sizeof(slots[0])) return false;
+  memcpy(d, slots[(int)s], n);
+  return true;
+}
+}  // namespace host
 bool storageLoad(Slot s, void* d, size_t n) {
   int i = (int)s;
   if (!slotValid[i] || n > sizeof(slots[i])) return false;

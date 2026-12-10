@@ -948,9 +948,24 @@ void loadConfig() {
   memset(&bus::config, 0, sizeof(Config));
   bool ok = hal::storageLoad(hal::Slot::CONFIG, &bus::config, sizeof(Config));
   if (!(ok && configValid(bus::config))) {
-    if (configMigrate(bus::config)) bus::postMessage("Settings kept from the previous firmware");
-    else configDefaults(bus::config);
-    hal::storageSave(hal::Slot::CONFIG, &bus::config, sizeof(Config));
+    const uint16_t storedVer = bus::config.version;
+    // nothing stored yet (first start, erased flash): defaults, saved
+    const bool fresh = !ok || storedVer == 0 || storedVer == 0xFFFF;
+    if (configMigrate(bus::config)) {
+      bus::postMessage("Settings kept from the previous firmware");
+      hal::storageSave(hal::Slot::CONFIG, &bus::config, sizeof(Config));  // A/B: the old image stays in the other copy
+    } else if (configFromNewer(bus::config)) {
+      // an older firmware flashed over a newer one: run with what it knows, never overwrite the newer
+      // settings by itself (flash the newer firmware again and they are all there)
+      bus::postMessage("Settings from a newer firmware: in use, not saved");
+    } else if (fresh) {
+      configDefaults(bus::config);
+      hal::storageSave(hal::Slot::CONFIG, &bus::config, sizeof(Config));
+    } else {
+      // unreadable settings: fly-safe defaults in RAM, the stored bytes stay for a firmware that reads them
+      configDefaults(bus::config);
+      bus::postMessage("Settings unreadable: defaults in use, not saved");
+    }
   }
   // every setting back inside its limits (a config written by a buggy tool or a bit flip in flash)
   if (configClamp(bus::config)) {

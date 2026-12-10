@@ -1824,3 +1824,71 @@ function wplHost() {
   };
 }
 if ($("wpPanel")) wplHost();
+
+// ---------------------------------------------------------------- automatic configuration backups
+// Every connection, save, restore and firmware flash keeps the flight controller's backup text
+// (GET /api/backup: the same CLI text as "Tải file sao lưu") in this browser's IndexedDB, per flight
+// controller (board + chip id). The newest SNAP_MAX per controller are kept; an unchanged configuration
+// is not stored twice. Restore sends the text back through /api/restore like a backup file.
+const SNAP_MAX = 30;
+let snapDbP = null;
+function snapDb() {
+  if (!snapDbP) snapDbP = new Promise((ok, bad) => {
+    try {
+      const r = indexedDB.open("aq-snapshots", 1);
+      r.onupgradeneeded = () => { const st = r.result.createObjectStore("snaps", { keyPath: "id", autoIncrement: true }); st.createIndex("fc", "fc"); };
+      r.onsuccess = () => ok(r.result);
+      r.onerror = () => bad(r.error);
+    } catch (e) { bad(e); }
+  });
+  return snapDbP;
+}
+function snapReq(r) { return new Promise((ok, bad) => { r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error); }); }
+async function snapAll(fc) {
+  const db = await snapDb();
+  const l = await snapReq(db.transaction("snaps").objectStore("snaps").index("fc").getAll(fc));
+  return l.sort((a, b) => b.t - a.t);
+}
+// the configuration lines only (the first comment line names the firmware)
+const snapBody = (t) => t.split("\n").filter((l) => l && l[0] !== "#").join("\n");
+async function snapTake(reason) {
+  if (!S.fcId || S.snapBusy) return false;
+  S.snapBusy = true;
+  try {
+    const text = await api("/api/backup", { text: true, timeout: 8000 });
+    if (typeof text !== "string" || !/^(set|save)/m.test(text)) return false;
+    const l = await snapAll(S.fcId);
+    if (l.length && snapBody(l[0].text) === snapBody(text)) { snapRender(); return true; }  // unchanged: already kept
+    const db = await snapDb();
+    const st = db.transaction("snaps", "readwrite").objectStore("snaps");
+    await snapReq(st.add({ fc: S.fcId, t: Date.now(), reason, version: S.fcVersion || "", text }));
+    for (const old of l.slice(SNAP_MAX - 1)) await snapReq(db.transaction("snaps", "readwrite").objectStore("snaps").delete(old.id));
+    snapRender();
+    return true;
+  } catch (e) {
+    return false;  // no IndexedDB (private window) or no link: the manual backup still works
+  } finally {
+    S.snapBusy = false;
+  }
+}
+async function snapRender() {
+  const host = $("snapList");
+  if (!host) return;
+  let l = [];
+  try { l = S.fcId ? await snapAll(S.fcId) : []; } catch (e) { host.innerHTML = '<p class="muted">Trình duyệt này không cho lưu (cửa sổ ẩn danh?): hãy dùng Tải file sao lưu.</p>'; return; }
+  if (!l.length) { host.innerHTML = '<p class="muted">Chưa có bản nào cho FC này.</p>'; return; }
+  host.innerHTML = '<table class="snaps"><tr><th>Thời gian</th><th>Lúc</th><th>Firmware</th><th></th></tr>' + l.map((x) =>
+    `<tr><td class="num">${new Date(x.t).toLocaleString()}</td><td>${esc(x.reason)}</td><td class="num">${esc(x.version)}</td>
+     <td><button class="btn" data-snapdl="${x.id}">Tải</button> <button class="btn" data-snaprs="${x.id}">Khôi phục</button></td></tr>`).join("") + "</table>";
+  const find = (id) => l.find((x) => x.id === +id);
+  host.querySelectorAll("[data-snapdl]").forEach((b) => b.onclick = () => {
+    const x = find(b.dataset.snapdl), d = new Date(x.t), z = (v) => String(v).padStart(2, "0");
+    saveText(`allquad-backup-${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}.txt`, x.text, "text/plain");
+  });
+  host.querySelectorAll("[data-snaprs]").forEach((b) => b.onclick = () => {
+    const x = find(b.dataset.snaprs);
+    if (S.armed) return toast("Hãy disarm trước.");
+    if (!confirm(`Khôi phục cấu hình đã lưu lúc ${new Date(x.t).toLocaleString()} (${x.reason})? Thiết lập hiện tại sẽ bị thay (và được giữ lại thành một bản sao lưu).`)) return;
+    restoreText(x.text, "bản sao lưu tự động " + new Date(x.t).toLocaleString());
+  });
+}

@@ -393,6 +393,11 @@ void configSeal(Config& c);
 bool configValid(const Config& c);
 // an older stored config (same layout, fewer fields at the end): keep its values, defaults for the rest
 bool configMigrate(Config& c);
+// Settings written by a NEWER firmware (the owner went back to an older version): every field this
+// firmware knows is kept (the layout only grows at the end); the newer fields are not. The storage layer
+// checked the bytes (flash image CRC / NVS). The result is sealed for this version in RAM only: the
+// caller does not save it, so the newer image stays until the owner saves.
+bool configFromNewer(Config& c);
 uint32_t crc32(const void* data, size_t len, uint32_t crc = 0);
 
 // ---------------------------------------------------------------- parameters

@@ -695,16 +695,19 @@ Ví dụ: `logic 1 1 2 1 2 0 1200 1 0 0` = độ cao > 120 m → kêu còi.
 
 ## Sao lưu, cập nhật firmware, nâng cấu hình
 
-- **Sao lưu:**
-  - Hệ thống → *Tải file sao lưu*, hoặc `diff` / `dump`.
-  - File là lệnh CLI: tham số, chế độ, cổng, hiệu chuẩn, nhiệm vụ, rally. Không chứa mật khẩu.
+- **Các lớp sao lưu** (từ trong FC ra ngoài):
+  1. **Trong FC:** H743 / F405 lưu cấu hình hai bản luân phiên, có số thứ tự và CRC; F722 / F411 một bản, có CRC.
+  2. **Đổi phiên bản firmware:** firmware mới tự chuyển cấu hình cũ (v15 trở lên). Nạp lại **firmware cũ hơn** thì nó dùng mọi thiết lập nó hiểu, báo "Settings from a newer firmware" và **không ghi đè** bản của firmware mới cho tới khi bạn bấm Lưu. Cấu hình đọc không được thì bay bằng mặc định trong RAM, bản trên flash vẫn giữ nguyên.
+  3. **Trong trình duyệt (tự động):** trang cấu hình giữ 30 bản sao lưu gần nhất của **từng FC** (theo mã chip): khi kết nối, sau *Lưu vào flash*, trước khi khôi phục, trước khi nạp firmware. Bản giống hệt bản trước thì không lưu thêm. Hệ thống → *Bản sao lưu tự động*: tải về hoặc khôi phục một bản.
+  4. **File sao lưu:** Hệ thống → *Tải file sao lưu*, hoặc `diff` / `dump`. File là lệnh CLI: tham số, chế độ, cổng, hiệu chuẩn, nhiệm vụ, rally. Không chứa mật khẩu. Nên chép ra ngoài máy (đám mây, USB).
+  5. **Firmware các phiên bản:** mỗi lần tăng `VERSION` (`src/app/app.h`), CI tạo một **GitHub Release `vX.Y.Z`** chứa firmware mọi board, trang cấu hình offline, sketch tay TX và `SHA256SUMS.txt`: luôn tải lại được bản cũ để quay về. Mỗi lần push, firmware của lần build đó còn trong mục Artifacts của CI 90 ngày.
 - **Khôi phục:** *Khôi phục từ file* ("được cả hoặc không gì"), hoặc dán vào CLI. Có *So sánh với file sao lưu* trước khi khôi phục.
 - **Cập nhật qua WiFi (ESP32):**
   - Chọn `firmware.bin`; ghi vào ô OTA còn lại.
   - Không chạy bình thường trong 15 s đầu thì tự quay về bản cũ.
   - **Ký số (tuỳ chọn):** `python3 tools/ota_sign.py keygen` tạo khoá riêng ở `~/.allquad/ota_private.pem` (không nằm trong thư mục dự án; **sao lưu nó**) và khoá công khai `src/web/ota_pubkey.h`. Nạp bản có khoá qua USB một lần; từ đó drone **chỉ nhận qua WiFi file `firmware.signed.bin`** (PlatformIO tự tạo cạnh `firmware.bin` khi có khoá; ECDSA P-256 trên SHA-256 của ảnh firmware). File không ký / ký khoá khác bị từ chối, firmware cũ giữ nguyên. Mất khoá thì chỉ còn nạp USB. Không chạy `keygen` thì mọi thứ như cũ.
 - **Nạp firmware từ trang (GitHub Pages):** `python3 tools/make_pages.py` tạo thư mục `pages/` = trang + `firmware/*.bin` + `manifest.json` (kích thước, SHA-256). CI làm việc này sau mỗi push lên `main` (workflow `pages.yml` chỉ còn để đăng tay thư mục `pages/` khi cần); hộp *Nạp firmware* có mục *Bản phát hành trên trang này*, tự chọn đúng board, tải về và kiểm SHA-256 trước khi nạp.
-- **Nâng cấp giữ cấu hình:** tham số mới chỉ thêm vào cuối. Cấu hình cũ (v15 trở lên) tự chuyển sang **v31** với giá trị mặc định cho trường mới.
+- **Nâng cấp giữ cấu hình:** tham số mới chỉ thêm vào cuối. Cấu hình cũ (v15 trở lên) tự chuyển sang **v36** với giá trị mặc định cho trường mới; firmware cũ hơn vẫn đọc được phần nó biết của cấu hình mới (mục 2 ở trên).
 - **v2.2, ESP32 DevKit 4 MB:** ô firmware tăng 1,5 → 1,625 MB (flash đang dùng 95 % → 88 %, còn chỗ cho bản sau), blackbox 896 → 640 KB (~14 s ở 500 Hz; dùng thẻ SD nếu cần log dài). Board đang chạy bảng cũ vẫn chạy và vẫn cập nhật qua WiFi được chừng nào firmware còn vừa ô 1,5 MB; muốn có bảng mới thì nạp **file gộp** qua USB một lần (sao lưu cấu hình trước). Cấu hình v31 (`bb_gyro_s`). ESP32-S3 / C6 / P4 không đổi.
 - **v2.1, ESP32 DevKit 4 MB:** ô firmware tăng 1,375 → 1,5 MB (blackbox còn 896 KB). Board đang chạy bảng phân vùng cũ phải nạp **file gộp** qua USB một lần (cấu hình về mặc định: sao lưu trước); cập nhật qua WiFi sẽ báo lỗi chứ không ghi hỏng. ESP32-S3 / C6 / P4 không đổi.
 - **STM32 lưu cấu hình hai bản (H743, F405):** mỗi lần lưu ghi vào bản không dùng, có số thứ tự + CRC; mất điện giữa lúc lưu thì lần sau dùng bản cũ còn nguyên. F405 vì vậy giới hạn firmware 768 KB (đang ~300 KB); H743 blackbox flash còn 6 sector (768 KB). F722 / F411 không còn sector trống: một bản như trước.

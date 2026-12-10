@@ -48,6 +48,7 @@
 #include "../../src/logging/sdlog.h"
 #include "../../src/navigation/mission.h"
 #include "../../src/osd/osd.h"
+#include "../../src/app/app.h"
 #include "../../src/rx/aqradio_proto.h"
 #include "../../src/rx/radio_rx.h"
 #include "../../src/rx/rx_parser.h"
@@ -3285,6 +3286,67 @@ static void testSensorChips() {
   hal::host::reset();
 }
 
+// ---- settings kept across firmware versions: a newer firmware's settings, unreadable ones, a fresh flash
+static void testConfigDowngrade() {
+  char vb[24];
+  snprintf(vb, sizeof(vb), "%d.%d.%d", app::VERSION_MAJOR, app::VERSION_MINOR, app::VERSION_PATCH);
+  CHECK(!strcmp(vb, app::VERSION) && app::versionPart("10.20.3", 1) == 20, "VERSION numbers for MAVLink / MSP parsed from app::VERSION");
+  hal::host::reset();
+  // settings of a NEWER firmware: our fields + 8 bytes we do not know, version + 1
+  std::vector<uint8_t> img(sizeof(Config) + 8, 0x5A);
+  Config c{};
+  configDefaults(c);
+  c.loop_hz = 2000;
+  c.imu_hw = drv::IMU_BMI270;
+  memcpy(img.data(), &c, offsetof(Config, crc));
+  uint16_t ver = CONFIG_VERSION + 1, sz = (uint16_t)img.size();
+  memcpy(img.data() + offsetof(Config, version), &ver, 2);
+  memcpy(img.data() + offsetof(Config, size), &sz, 2);
+  hal::storageSave(hal::Slot::CONFIG, img.data(), img.size());
+  uint32_t msg0 = bus::messageSeq();
+  app::loadConfig();
+  std::vector<uint8_t> after(img.size());
+  hal::host::storageRaw(hal::Slot::CONFIG, after.data(), after.size());
+  char m[64] = {};
+  bool told = bus::messageAfter(msg0, m, sizeof(m)) && strstr(m, "newer firmware");
+  CHECK(configValid(bus::config) && bus::config.loop_hz == 2000 && bus::config.imu_hw == drv::IMU_BMI270 && after == img && told,
+        "older firmware over a newer one: every known setting kept, the newer image not overwritten");
+  // unreadable settings (bad CRC of an old layout): defaults in RAM, stored bytes untouched
+  std::vector<uint8_t> bad(sizeof(Config), 0x33);
+  uint16_t v20 = 20, s20 = 600;
+  memcpy(bad.data(), &v20, 2);
+  memcpy(bad.data() + 2, &s20, 2);
+  hal::storageSave(hal::Slot::CONFIG, bad.data(), bad.size());
+  msg0 = bus::messageSeq();
+  app::loadConfig();
+  std::vector<uint8_t> after2(bad.size());
+  hal::host::storageRaw(hal::Slot::CONFIG, after2.data(), after2.size());
+  Config def{};
+  configDefaults(def);
+  CHECK(configValid(bus::config) && bus::config.loop_hz == def.loop_hz && after2 == bad &&
+            bus::messageAfter(msg0, m, sizeof(m)) && strstr(m, "unreadable"),
+        "unreadable settings: defaults in use, the stored bytes kept (not saved over)");
+  // nothing stored: defaults, saved
+  hal::host::storageForget();
+  app::loadConfig();
+  Config st{};
+  CHECK(hal::host::storageRaw(hal::Slot::CONFIG, &st, sizeof(st)) && configValid(st), "fresh flash: defaults saved");
+  // an older layout is still migrated and saved
+  Config old{};
+  configDefaults(old);
+  old.loop_hz = 1000;
+  old.version = 35;
+  old.size = (uint16_t)offsetof(Config, imu_hw) + 4;  // v35 ended before the v36 fields
+  uint32_t oc = crc32(&old, old.size - 4);
+  memcpy((uint8_t*)&old + old.size - 4, &oc, 4);
+  hal::storageSave(hal::Slot::CONFIG, &old, sizeof(old));
+  app::loadConfig();
+  hal::host::storageRaw(hal::Slot::CONFIG, &st, sizeof(st));
+  CHECK(configValid(bus::config) && configValid(st) && bus::config.imu_hw == drv::IMU_AUTO, "v35 settings migrated to v36 and saved");
+  configDefaults(bus::config);
+  hal::host::reset();
+}
+
 int main(int argc, char** argv) {
   if (argc == 3 && !strcmp(argv[1], "web-dump")) return webDump(argv[2]);
   if (argc == 2 && !strcmp(argv[1], "crsf-msp")) return crsfMspServe();
@@ -3350,6 +3412,7 @@ int main(int argc, char** argv) {
   testEeAb();
   testRadioLink();
   testSensorChips();
+  testConfigDowngrade();
   {  // RPM samples: a lone glitch is held back, a real change goes through one sample later, loss at once
     fc::RpmGate g;
     float a = g.update(200), b = g.update(205), c = g.update(900), d = g.update(210), e = g.update(420), f = g.update(430);

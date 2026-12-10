@@ -304,6 +304,8 @@ details.pgroup[open] summary { border-bottom: 1px solid var(--grid); }
 .tile.ok { --tc: var(--pitch); } .tile.warn { --tc: var(--amber); } .tile.bad { --tc: var(--danger); } .tile.idle { --tc: var(--rule); }
 .tile.bad .v { color: var(--danger); }
 .calrow .btn { white-space: nowrap; min-width: 128px !important; }
+.snaps { width: 100%; border-collapse: collapse; font-size: 12px; }
+.snaps td, .snaps th { padding: 3px 6px; border-bottom: 1px solid var(--rule); text-align: left; }
 .hwsel { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
 .hwsel label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
 .slgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 0 28px; }
@@ -1427,6 +1429,9 @@ body.barshow .toast { bottom: calc(96px + env(safe-area-inset-bottom)); }
         <input type="file" id="restoreFile" accept=".txt,text/plain" hidden>
       </div>
       <p class="muted" id="restoreMsg"></p>
+      <h4 style="margin:12px 0 6px">Bản sao lưu tự động</h4>
+      <p class="muted" style="margin-top:0">Trang tự lưu cấu hình của từng FC vào trình duyệt này: khi kết nối, sau khi Lưu vào flash, trước khi khôi phục và trước khi nạp firmware (giữ 30 bản gần nhất, bản giống hệt bản trước thì không lưu thêm).</p>
+      <div id="snapList"></div>
     </div>
     <div class="panel">
       <div class="card-h"><span class="dot"></span><h3>Blackbox</h3></div>
@@ -1803,6 +1808,7 @@ function linkLost(msg) {
 async function connected(h, label) {
   LINK.label = label;
   S.lastHello = h;
+  S.snapDone = false;  // a new connection takes a new automatic backup
   $("connect").hidden = true;
   $("comClose").hidden = false;
   $("logoutBtn").hidden = true;
@@ -3002,14 +3008,17 @@ $("restoreFile").onchange = async (ev) => {
   ev.target.value = "";
   if (!f) return;
   if (!confirm(`Khôi phục cấu hình từ "${f.name}"? Thiết lập hiện tại sẽ bị thay.`)) return;
-  const text = await f.text();
+  restoreText(await f.text(), f.name);
+};
+async function restoreText(text, name) {
+  if (typeof snapTake === "function") await snapTake("Trước khi khôi phục");  // the settings being replaced
   $("restoreMsg").textContent = "Đang gửi…";
   try {
     const j = await api("/api/restore", { method: "POST", upload: text, timeout: 10000,
       progress: (d, n) => { $("restoreMsg").textContent = `Đang gửi… ${Math.round(d / n * 100)}%`; } });
     $("restoreMsg").textContent = "Đã khôi phục: " + j.msg;
     toast("Đã khôi phục và lưu. Khởi động lại nếu có tham số cần khởi động lại.");
-    if (typeof histBeforeLoad === "function") histBeforeLoad("Khôi phục từ " + f.name);
+    if (typeof histBeforeLoad === "function") histBeforeLoad("Khôi phục từ " + name);
     loadParams();
     S.mission = null;
   } catch (e) {
@@ -3017,7 +3026,7 @@ $("restoreFile").onchange = async (ev) => {
     $("restoreMsg").textContent = e.code === 400 ? "Không khôi phục (không có gì thay đổi): " + e.message : "";
     if (e.code !== 400) toast(e.code === 423 ? "Hãy disarm trước." : "Không gửi được file.");
   }
-};
+}
 $("otaFile").onchange = (ev) => {
   const f = ev.target.files[0];
   ev.target.value = "";
@@ -3069,7 +3078,10 @@ async function loadParams() {
     S.portPins = j.portpins || null;
     S.pinMap = j.pinmap || null;  // board pin map (Ports tab)
     S.sd = j.sd || { modes: 0, fixed: true, def: [] };  // SD card modes / wiring of this board
+    S.fcId = (j.board || "?") + (j.uid ? ":" + j.uid : "");  // automatic backups are kept per flight controller
+    S.fcVersion = j.version || "";
     buildPid();
+    if (!S.snapDone && typeof snapTake === "function") { S.snapDone = true; snapTake("Kết nối"); }
   } catch (e) {
     if (e.code !== 401) setTimeout(loadParams, 2000);  // after a login, the form reloads them
   }
@@ -3332,7 +3344,11 @@ document.querySelectorAll("[data-cmd]").forEach((b) => b.onclick = async () => {
 });
 $("saveBtn").onclick = async () => {
   if (Object.keys(S.edits).length) await applyEdits();
-  try { await api("/api/save", { method: "POST" }); toast("Đã lưu vào flash."); }
+  try {
+    await api("/api/save", { method: "POST" });
+    toast("Đã lưu vào flash.");
+    if (typeof snapTake === "function") snapTake("Lưu vào flash");
+  }
   catch (e) { toast(e.code === 423 ? "Hãy disarm trước khi lưu." : "Không lưu được: " + e.message); }
 };
 $("applyBtn").onclick = applyEdits;

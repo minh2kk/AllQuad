@@ -62,6 +62,25 @@ async def main():
         check("Demo" in sub and await pg.evaluate("LINK.kind") == "demo", "demo connected: " + sub)
         await pg.screenshot(path=os.path.join(SHOTS, "extras-demo.png"))
 
+        # ---- automatic configuration backups (IndexedDB, per flight controller)
+        await pg.wait_for_function("S.fcId && S.fcId.includes(':')", timeout=8000)
+        n1 = 0
+        for _ in range(40):  # the connect backup is taken in the background
+            n1 = await pg.evaluate("(async () => (await snapAll(S.fcId)).length)()")
+            if n1:
+                break
+            await pg.wait_for_timeout(200)
+        same = await pg.evaluate("(async () => { await snapTake('test'); return (await snapAll(S.fcId)).length; })()")
+        await pg.evaluate("(async () => { await api('/api/set?roll_p=' + (S.params.roll_p.v + 3), {}); })()")
+        more = await pg.evaluate("(async () => { await snapTake('after change'); const l = await snapAll(S.fcId); return [l.length, l[0].reason, l[0].text.includes('roll_p')]; })()")
+        check(n1 == 1 and same == 1 and more[0] == 2 and more[1] == "after change" and more[2],
+              "automatic backups: one on connect, none for an unchanged config, a new one after a change %s %s %s" % (n1, same, more))
+        await tab(pg, "system")
+        await pg.wait_for_timeout(300)
+        rows = await pg.evaluate("document.querySelectorAll('#snapList [data-snaprs]').length")
+        check(rows == 2, "system tab: automatic backups listed with restore buttons (%d)" % rows)
+        await pg.evaluate("(async () => { await api('/api/set?roll_p=' + (S.params.roll_p.v), {}); })()")
+
         # ---- new parameters in the UI
         await tab(pg, "pid")
         check(await pg.locator("#filterParams [data-name=rpm_w3]").count() == 1 and

@@ -398,6 +398,18 @@ bool configMigrate(Config& c) {
   return true;
 }
 
+bool configFromNewer(Config& c) {
+  // a newer layout is longer; 2048 = the settings slot of the STM32 flash image (and a sane upper bound)
+  if (c.version <= CONFIG_VERSION || c.version > CONFIG_VERSION + 200 || c.size <= sizeof(Config) || c.size > 2048)
+    return false;
+  Config d;
+  configDefaults(d);
+  memcpy(&d, &c, offsetof(Config, crc));
+  configSeal(d);
+  c = d;
+  return true;
+}
+
 uint32_t crc32(const void* data, size_t n, uint32_t crc) {
   const uint8_t* p = static_cast<const uint8_t*>(data);
   crc = ~crc;

@@ -27,6 +27,8 @@ extern std::function<void(uint8_t reg, uint8_t val)> spiOnWrite;
 extern std::map<uint8_t, std::map<uint8_t, uint8_t>> i2cRegs;  // addr -> registers
 extern std::map<uint8_t, std::map<uint8_t, uint8_t>> i2cWrites;  // last value written
 extern bool fakeSpi;
+void storageForget();  // every storage slot empty (a fresh flash)
+bool storageRaw(hal::Slot s, void* d, size_t n);  // the stored bytes as they are
 extern std::vector<uint8_t> spiRaw;  // last chip-select burst written with spiWriteRaw (IMU)
 extern std::function<void(const std::vector<uint8_t>&)> spiOnRaw;  // every such burst
 extern std::function<void(uint8_t addr, uint8_t cmd)> i2cOnCommand;  // command-only chips (MS5611)

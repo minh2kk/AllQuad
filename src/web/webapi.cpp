@@ -80,6 +80,11 @@ void paramsJson(Sink s, void* ctx) {
   j.key("armed"); j.raw(armed() ? "true" : "false");
   j.key("version"); j.str(sys ? sys->version : "?");
   j.key("board"); j.str(hal::platformName());
+  {  // chip-unique id: the configurator files its automatic backups per flight controller
+    char id[12];
+    snprintf(id, sizeof(id), "%08lX", (unsigned long)hal::deviceId());
+    j.key("uid"); j.str(id);
+  }
   uint32_t ports = 0;  // bit = hal::Port index that exists on this board
   for (int i = 0; i < (int)hal::Port::COUNT; i++) if (hal::portExists((hal::Port)i)) ports |= 1u << i;
   j.key("ports"); j.num(ports, 0);

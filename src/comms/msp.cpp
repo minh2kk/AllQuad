@@ -3,6 +3,7 @@
 
 #include <string.h>
 
+#include "../app/app.h"  // VERSION_MAJOR / MINOR / PATCH
 #include "../bus/bus.h"
 #include "../vtx/vtx.h"
 #include "fourway.h"
@@ -141,7 +142,8 @@ void MspLink::handle(const MspFrame& f, uint32_t now) {
     case MSP_API_VERSION: o.u8(0); o.u8(1); o.u8(46); break;
     case MSP_FC_VARIANT: o.str(displayPort_ ? "BTFL" : "AQAD"); break;
     case MSP_FC_VERSION:  // DisplayPort: a Betaflight 4.5 level (DJI O3 / O4 need 4.4+ for the HD canvas)
-      if (displayPort_) { o.u8(4); o.u8(5); o.u8(0); } else { o.u8(2); o.u8(0); o.u8(0); }
+      if (displayPort_) { o.u8(4); o.u8(5); o.u8(0); }
+      else { o.u8((uint8_t)app::VERSION_MAJOR); o.u8((uint8_t)app::VERSION_MINOR); o.u8((uint8_t)app::VERSION_PATCH); }
       break;
     case MSP_SET_OSD_CANVAS:  // sent by the display: its grid in characters
       if (f.len >= 2) { canvasCols_ = f.payload[0]; canvasRows_ = f.payload[1]; }

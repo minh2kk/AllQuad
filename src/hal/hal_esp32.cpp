@@ -549,9 +549,21 @@ static const char* slotKey(Slot s) {
 }
 bool storageLoad(Slot s, void* data, size_t len) {
   if (!prefs.begin("allquad", true)) return false;
-  size_t n = prefs.getBytes(slotKey(s), data, len);
+  size_t stored = prefs.getBytesLength(slotKey(s));
+  size_t n = 0;
+  if (stored > len) {  // written by a newer firmware (longer layout): read it whole, keep the part we know
+    uint8_t* buf = (uint8_t*)malloc(stored);
+    if (buf && prefs.getBytes(slotKey(s), buf, stored) == stored) {
+      memcpy(data, buf, len);
+      n = len;
+    }
+    free(buf);
+  } else {
+    n = prefs.getBytes(slotKey(s), data, len);
+  }
   prefs.end();
-  return n == len;
+  // shorter (an older firmware's settings): the caller migrates them from the header
+  return n == len || (n > 0 && s == Slot::CONFIG);
 }
 void storageInfo(int& copy, uint32_t& seq, int& copies) { copy = 0; seq = 0; copies = 0; }  // NVS
 bool storageSave(Slot s, const void* data, size_t len) {

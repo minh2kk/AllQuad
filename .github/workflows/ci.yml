@@ -180,7 +180,7 @@ jobs:
     needs: [host, robustness, web, flasher, firmware, tx, qemu]
     runs-on: ubuntu-24.04
     permissions:
-      contents: read
+      contents: write   # the GitHub release of a new VERSION (below)
       pages: write
       id-token: write
     concurrency:
@@ -191,6 +191,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }  # tags + history for the release notes
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - uses: actions/setup-node@v4
@@ -219,3 +220,24 @@ jobs:
           path: _site
       - id: deployment
         uses: actions/deploy-pages@v4
+      - name: GitHub release of a new VERSION (permanent archive; Pages only keeps the newest)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(python3 -c "import re; print(re.search(r'VERSION = \"([^\"]+)\"', open('src/app/app.h').read()).group(1))")
+          if gh release view "v$v" >/dev/null 2>&1; then echo "v$v already released"; exit 0; fi
+          mkdir -p _rel
+          cp _site/firmware/*.bin _site/firmware/manifest.json _rel/
+          cp build/web/AllQuad-Configurator.html _rel/AllQuad-Configurator-v$v.html
+          (cd TX && zip -qr ../_rel/AllQuad-TX-v$v.zip .)
+          (cd _rel && sha256sum * > SHA256SUMS.txt)
+          prev=$(git describe --tags --abbrev=0 2>/dev/null || true)
+          {
+            echo "AllQuad v$v: firmware for every board, the offline configurator (one HTML file) and the TX/ hand-held sketch."
+            echo
+            echo "Flash: the configurator's *Firmware* box (USB) or \`pio run -e <board> -t upload\`. Back up the settings first (Hệ thống -> Tải file sao lưu); an older firmware keeps the settings it knows and does not overwrite the newer ones."
+            echo
+            echo "### Changes${prev:+ since $prev}"
+            git log --no-merges --format='- %s' ${prev:+$prev..}HEAD | head -80
+          } > notes.md
+          gh release create "v$v" _rel/* --target "$GITHUB_SHA" --title "AllQuad v$v" --notes-file notes.md

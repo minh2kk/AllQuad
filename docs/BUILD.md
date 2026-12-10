@@ -23,7 +23,7 @@ python tools/release.py           :: mọi hệ điều hành
 | Chỉ muốn cập nhật trang GitHub, firmware giữ nguyên | `python tools/release.py --no-build` → commit + push |
 | Thêm / đổi tham số | Như trên, thêm `node tools/gen_params_doc.js` (cần `build/tests`) để cập nhật `docs/PARAMS.md`; tham số mới chỉ thêm vào **cuối** `Config` và tăng phiên bản cấu hình |
 | Chân / board (`src/hal/pinmap.*`, `board*.h`) | `python tools/check_pins.py` trước, rồi `tools\release.bat` |
-| Phát hành phiên bản mới | Tăng `VERSION` trong `src/app/app.h` → `tools\release.bat` → kiểm thử → ghi thay đổi vào README → commit + push |
+| Phát hành phiên bản mới | Tăng `VERSION` trong `src/app/app.h` → `tools\release.bat` → kiểm thử → ghi thay đổi vào README → commit + push. CI tự tạo GitHub Release `vX.Y.Z` (firmware mọi board + trang offline + tay TX + SHA256SUMS) |
 
 ---
 
@@ -130,3 +130,18 @@ Các board phát hành (env PlatformIO): `esp32s3_n16r8`, `esp32dev`, `esp32s3`,
 | Không tìm thấy `pio` | Cài PlatformIO, hoặc dùng `release.bat` (tự tìm `~\.platformio\penv`) |
 | `No module named 'esptool'` (build ESP32 hỏng ở bước tạo `firmware.bin`) | Python riêng của PlatformIO thiếu esptool: `& "$env:USERPROFILE\.platformio\penv\Scripts\python.exe" -m pip install esptool`, rồi chạy lại. `release.py` kiểm tra việc này trước khi build |
 | ESP32 DevKit 4 MB báo lỗi khi cập nhật WiFi | Bảng phân vùng cũ: nạp file gộp `AllQuad-esp32dev-full.bin` qua USB một lần (sao lưu trước) |
+
+---
+
+## 9. Sao lưu: cái gì nằm ở đâu
+
+| Thứ cần giữ | Bản chính | Bản dự phòng |
+|---|---|---|
+| Mã nguồn | GitHub `minh2kk/AllQuad` (`main`) | Bản clone trên máy (`git pull` thường xuyên) |
+| Firmware từng phiên bản | GitHub Releases `vX.Y.Z` (tạo khi tăng `VERSION`) | Artifacts của từng lần chạy CI (90 ngày), `firmware/` trên máy |
+| Trang cấu hình | GitHub Pages (bản mới nhất) | `build/web/AllQuad-Configurator.html`, file HTML trong mỗi Release |
+| Cấu hình của drone | Flash của FC (H743 / F405: hai bản A/B) | Bản tự động trong trình duyệt (30 bản / FC), file sao lưu `.txt` bạn tải về |
+| Khoá ký OTA (nếu dùng) | `~/.allquad/ota_private.pem` | **Chỉ có bạn giữ**: chép ra USB / két riêng, không đưa lên GitHub |
+
+Nạp firmware cũ hơn không làm mất cấu hình của firmware mới (README, mục *Sao lưu*). Trước khi nạp, trang tự giữ một bản sao lưu trong trình duyệt và (nếu tick) tải file `.txt`.
+

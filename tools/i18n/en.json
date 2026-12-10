@@ -1659,5 +1659,16 @@
 "· tự động, không dùng, hoặc một dòng chip": "· auto, none, or one chip family",
 "Loại chip cảm biến": "Sensor chips",
 "Tự động: firmware thử mọi chip. Chọn một loại khi nó bị nhận nhầm (MS5607 / MS5611 cùng ID) hoặc để bỏ baro / compass. Có tác dụng sau khi Lưu và khởi động lại; IMU chọn sai vẫn tự tìm chip khác.": "Auto: the firmware tries every chip. Pick one family when a chip is mistaken for another (MS5607 / MS5611 share an ID) or to leave the barometer / compass out. Takes effect after Save and a restart; a wrong IMU choice still finds the chip that is there.",
-"MPU6000 / 6500 / 9250, ICM-206xx": "MPU6000 / 6500 / 9250, ICM-206xx"
+"MPU6000 / 6500 / 9250, ICM-206xx": "MPU6000 / 6500 / 9250, ICM-206xx",
+"Bản sao lưu tự động": "Automatic backups",
+"Khôi phục": "Restore",
+"Lúc": "When",
+"Thời gian": "Time",
+"Tải": "Download",
+"Trang tự lưu cấu hình của từng FC vào trình duyệt này: khi kết nối, sau khi Lưu vào flash, trước khi khôi phục và trước khi nạp firmware (giữ {n} bản gần nhất, bản giống hệt bản trước thì không lưu thêm).": "The page keeps each flight controller's configuration in this browser: on connecting, after Save to flash, before a restore and before flashing firmware (the newest {n} are kept; a copy identical to the previous one is not stored again).",
+"Chưa có bản nào cho FC này.": "No backup of this flight controller yet.",
+"Trình duyệt này không cho lưu (cửa sổ ẩn danh?): hãy dùng Tải file sao lưu.": "This browser does not allow storing (private window?): use Download backup file.",
+"Trước khi khôi phục": "Before a restore",
+"Trước khi nạp firmware": "Before flashing firmware",
+"Đã giữ một bản sao lưu cấu hình trong trình duyệt.": "A configuration backup was kept in the browser."
 }

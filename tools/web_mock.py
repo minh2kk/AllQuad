@@ -257,6 +257,7 @@ class H(BaseHTTPRequestHandler):
             return self.websocket()
         if u.path == "/api/params":
             params["armed"] = state["armed"]
+            params.setdefault("uid", "1234ABCD")
             return self.send(200, params)
         if u.path == "/api/status":
             return self.send(200, live_status())

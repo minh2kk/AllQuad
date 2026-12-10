@@ -1187,6 +1187,9 @@ $("flGo").onclick = async () => {
   if (S.armed) return toast("Hãy disarm trước.");
   $("flLog").textContent = "";
   // keep the current settings before the flash (a new firmware may reset them)
+  if (S.params && Object.keys(S.params).length && typeof snapTake === "function") {
+    if (await snapTake("Trước khi nạp firmware")) flLog("Đã giữ một bản sao lưu cấu hình trong trình duyệt.");
+  }
   if ($("flBackup") && $("flBackup").checked && S.params && Object.keys(S.params).length) {
     try { await $("backupBtn").onclick(); flLog("Đã tải file sao lưu cấu hình."); } catch (e) { flLog("Không tải được file sao lưu (bỏ qua)."); }
   }

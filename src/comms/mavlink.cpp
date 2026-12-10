@@ -4,6 +4,7 @@
 #include <math.h>
 #include <string.h>
 
+#include "../app/app.h"  // VERSION_MAJOR / MINOR / PATCH
 #include "../bus/bus.h"
 #include "../os/os.h"
 #include "../navigation/mission.h"
@@ -342,7 +343,8 @@ void MavlinkLink::sendAutopilotVersion() {
   // MISSION_FENCE | MISSION_RALLY
   w.u64(4 | 2 | 8 | 128 | 256 | 8192 | 16384 | 32768);
   w.u64(0);
-  w.u32((2u << 24) | (2u << 16) | (0u << 8) | 255);  // 2.2.0 official
+  w.u32(((uint32_t)app::VERSION_MAJOR << 24) | ((uint32_t)app::VERSION_MINOR << 16) | ((uint32_t)app::VERSION_PATCH << 8) |
+        255);  // app::VERSION, official
   w.u32(0); w.u32(0); w.u32(0);
   w.u16(0); w.u16(0);
   w.str("AllQuad", 8);
